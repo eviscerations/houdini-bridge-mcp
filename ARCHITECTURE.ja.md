@@ -34,7 +34,7 @@
 - `handlers/` — ワークフローの各ステージにつき1モジュール（下記）。
 
 ### `gateway/` — Rust製MCPサーバー＋GUI（唯一のLLMエントリポイント）
-- **手作りのMCP stdioサーバー** — stdin/stdout上の改行区切りのJSON-RPC 2.0（SDK依存なし）。`initialize` / `tools/list` / `tools/call`を処理します。STDOUTはプロトコル専用に予約されています。エグゼキューターのオペレーションを、コンパイル時カタログ（`tools.rs`）から型付きMCPツールとして公開し、各ツールがその`Param`を一度だけ宣言するため、スキーマ＋検証＋ディスパッチが1つの宣言から導出されます。ユニットテスト済み（`#[cfg(test)] mod tests`）。
+- **手作りのMCP stdioサーバー** — stdin/stdout上の改行区切りのJSON-RPC 2.0（SDK依存なし）。`initialize` / `tools/list` / `tools/call`を処理します。STDOUTはプロトコル専用に予約されています。エグゼキューターのオペレーションを、コンパイル時カタログ（`gateway/src/tools/`）から型付きMCPツールとして公開し、各ツールがその`Param`を一度だけ宣言するため、スキーマ＋検証＋ディスパッチが1つの宣言から導出されます。ユニットテスト済み（`#[cfg(test)] mod tests`）。
 - **タブ付きランチャーGUI**（eframe） — **Status**、**Working dir**、**Audit log**、**Data sources**、**Settings**タブを備えた左ナビゲーションのアプリで、加えて**Armed**ステータスピル（arm時はオレンジ）を備えます。Working-dirタブの**Apply**は制限ルートを`arm.json`に書き込みます。Settingsは**Auto-arm Houdini**トグルと**Install Houdini package**アクションを備えます。
 - パス/URLの許可リスト化と型付きスキーマ検証はここで強制され、stdioトランスポートへの**8 MBのインバウンドフレーム上限**（メモリDoS対策で、単一の終端されていない行が無制限にバッファリングできないようにするもの）も同様です。トークン認証とエグゼキューター自身の1 MBリクエストボディ上限はエグゼキューター側です（下記の*エグゼキューターコア*を参照）。リクエストは1件ずつディスパッチされます（直列化）。レートリミッターはありません — 単一クライアントのstdioパイプ（唯一のAIクライアント）越しでは、レート制限は実質的な保護を加えず、直列化がすでに並行性を境界付けます。ゲートウェイは玄関口です — エグゼキューターの機能集合がセキュリティ境界です。
 - `arm.json`は`working_dir` / `port` / `token`の唯一の信頼源です。`config.rs`のリゾルバー（`resolve_working_dir` / `resolve_executor_port` / `resolve_token`）はこれをライブで（mtimeキャッシュで）読み取るため、ゲートウェイとエグゼキューターは常に同じ制限ルートとエンドポイントで一致します。
@@ -61,6 +61,6 @@
 
 - **エグゼキューターコア — 構築済み。** サーバーのブートストラップ、認証（`X-HMCP-Token`、定数時間比較）、`realpath`によるパスの制限、メインスレッドマーシャリング（`run_on_main`）、1 MBのリクエスト上限、ハンドラーレジストリ、ホットリロード、そして証明エンドポイント（health、scene_info）。データ専用：execなし、汎用ノードドライバーなし、生のVEXなし。
 - **完全なエンドポイント集合 — 構築済み。** 11のワークフローステージにまたがる1,467の型付きで検証済みのツール、`houdini_executor/handlers/`内（ステージごとに1モジュール）。
-- **Rust製ゲートウェイ＋GUI — 構築済み。** 手作りのMCP stdioサーバー＋コンパイル時に型付けされたカタログ（`tools.rs`、ユニットテスト済み）＋タブ付きeframeランチャー（Status / Working dir / Audit log / Data sources / Settings、Armedピル、Install-package + Auto-arm）＋`arm.json`単一ソース設定。
+- **Rust製ゲートウェイ＋GUI — 構築済み。** 手作りのMCP stdioサーバー＋コンパイル時に型付けされたカタログ（`gateway/src/tools/`、ユニットテスト済み）＋タブ付きeframeランチャー（Status / Working dir / Audit log / Data sources / Settings、Armedピル、Install-package + Auto-arm）＋`arm.json`単一ソース設定。
 - **ダウンローダー — 実装済み。** 信頼できるソースからのDEM/3DEP取得。設計とソースの許可リストは確定済み。
 - **ドキュメント＋正直なセキュリティREADME＋パッケージング** — 出荷可能なHoudini起動パッケージとこのドキュメント。

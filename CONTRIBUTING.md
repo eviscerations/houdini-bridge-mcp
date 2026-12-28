@@ -52,7 +52,7 @@ The dev loop is fast because the two halves reload independently:
 A tool exists in two places that must stay in exact sync: the typed handler in the executor, and its declaration in the gateway catalog.
 
 1. **Handler** — add an `@endpoint("name")` function in the right group under `handlers/<group>.py`. Keep it data-only: run filesystem params through the existing `confined_path`, set uncertain node parms with `_try_set`, and clamp numeric inputs.
-2. **Catalog** — add a matching `ToolDef` in `gateway/src/tools.rs` with the params declared in exact sync with the handler.
+2. **Catalog** — add a matching `ToolDef` under `gateway/src/tools/` with the params declared in exact sync with the handler.
 3. **Gate** — the handler must be `py_compile`-clean (`py -3.14 -m py_compile <file>`) and the gateway must pass `cargo build --release` (or `cargo check` while iterating).
 4. **Test** — reload the handler and exercise it against a live scene; it exposes to the AI at the next gateway rebuild.
 
@@ -63,7 +63,7 @@ A tool exists in two places that must stay in exact sync: the typed handler in t
 ## Pull request guidelines
 
 - Keep PRs focused — one fix or feature per PR
-- A new or changed tool must update both the handler and the matching `ToolDef` in `gateway/src/tools.rs`
+- A new or changed tool must update both the handler and the matching `ToolDef` under `gateway/src/tools/`
 - Confirm the gateway builds (`cargo build --release`) and touched handlers are `py_compile`-clean before submitting
 - Keep the no-RCE catalog test green
 - If adding a tool, update the tool reference in the docs
