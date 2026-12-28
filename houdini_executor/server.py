@@ -139,7 +139,10 @@ _FOLDER_VARIABLES = re.compile(_PATH_VARIABLE)
 _FILE_NAME_VARIABLES = re.compile(_PATH_VARIABLE + r"|\$\((?:CHANNEL|X|Y)\)")
 # Some nodes read several files from one value, with a space between them (a LOP Reference). A path that is
 # checked as one must stay one, so nothing in it may start a second path.
-_SECOND_PATH = re.compile(r"""[\s"',;|]["']?(?:[\\/]|[A-Za-z]:|~[\\/]|\.\.(?:[\\/]|$))""")
+_SECOND_PATH = re.compile(r"""[\s"',;|]["']?(?:[\\/]|[A-Za-z][A-Za-z0-9+.-]*:|~[\\/]|\.\.(?:[\\/]|$))""")
+# The same path with a `..` step would mean something else if it were read as two.
+_SEPARATOR = re.compile(r"""[\s"',;|]""")
+_STEP_UP = re.compile(r"""(?:^|[\s"',;|/])\.\.(?:[\s"',;|/]|$)""")
 
 
 def _check_variables(parts):
@@ -193,7 +196,9 @@ def confined_path(path: str) -> str:
     root = base + os.sep
     if resolved != base and not resolved.startswith(root):
         raise PermissionError(f"path outside working directory: {path}")
-    if _SECOND_PATH.search(resolved[len(root):]):
+    given, top = (os.path.normcase(p).replace("\\", "/") for p in (path, root))
+    given = given[len(top):] if given.startswith(top) else given
+    if _SECOND_PATH.search(resolved[len(root):]) or (_SEPARATOR.search(given) and _STEP_UP.search(given)):
         raise PermissionError(f"give one path at a time, without quotes: {path}")
     if "$" in resolved:
         if re.search(r"\$(?![\\/]|$)", base):
@@ -204,6 +209,14 @@ def confined_path(path: str) -> str:
         if os.sep == "\\":
             resolved = resolved.replace("\\", "/")
     return resolved
+
+
+def list_item(path: str) -> str:
+    """Write a path from `confined_path` for a parm that reads several files from one value (a LOP Reference),
+    so that Houdini takes it as one: in double quotes if it has a space in it."""
+    if '"' in path:
+        raise PermissionError(f"the path has a double quote in it, which this setting cannot take: {path}")
+    return '"%s"' % path.replace(os.sep, "/") if _SEPARATOR.search(path) else path
 
 
 def clamp(value, lo, hi):

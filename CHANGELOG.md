@@ -19,7 +19,8 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
   a File Cache's `cachename`, takes a plain name. The value goes into the setting you name, never into one that it
   is linked to.
 - A path input takes one path. A setting with a file button takes a plain name or a path in the working
-  directory. `karma_render_products` takes a plain name for `product_name`.
+  directory. One that takes several files, such as `filepath1` on a LOP Reference, needs double quotes around a
+  path that has a space in it. `karma_render_products` takes a plain name for `product_name`.
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
 
 ## [0.1.0] — 2026-08-06

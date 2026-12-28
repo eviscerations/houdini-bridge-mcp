@@ -5,7 +5,7 @@ node-type wrappers. Render nodes are WIRE-ONLY (the human fires the render).
 """
 
 from houdini_executor.server import (
-    endpoint, resolve_node, clamp, confined_path, stage_context,
+    endpoint, resolve_node, clamp, confined_path, list_item, stage_context,
 )
 from houdini_executor.handlers._parmutil import _try_set
 
@@ -149,8 +149,9 @@ def usd_import(params):
     """Compose a USD file onto the stage. path = USD file (read-confined); primpath = destination
     prim; mode = reference|payload|sublayer; input (opt) = a LOP to layer onto."""
     path = confined_path(params["path"])
+    item = list_item(path)
     n = _stage_node("reference::2.0", params.get("name"), params.get("input"))
-    _try_set(n, "filepath1", path)
+    _try_set(n, "filepath1", item)
     if params.get("primpath"):
         _try_set(n, "primpath1", str(params["primpath"]))
     mode = str(params.get("mode", "reference"))

@@ -37,6 +37,8 @@ any value is written; any violation RAISES ``ValueError`` (fail-closed) — neve
      Empty clears the parm. This is data-confinement (a file parm is never RCE), required before public.
      Many nodes also build a file path from plain string parms (a File Cache's ``cachename``). Those are
      found by following the node's own parm links, and take a plain name (see ``_confine_text_value``).
+     A parm that takes several files in one value is split the way Houdini does it, and every file is
+     confined by itself (see ``_confine_file_list``).
 
 ``get_parm`` is read-only + data-only: it returns the parm's evaluated + raw value, type, whether it
 currently holds an expression/keyframes, and whether it is a denied code parm (so an agent can see an
@@ -47,7 +49,7 @@ import os
 import re
 
 import hou
-from houdini_executor.server import (endpoint, resolve_node, confined_path, safe_name,
+from houdini_executor.server import (endpoint, resolve_node, confined_path, list_item, safe_name,
                                      _effective_working_dir)
 
 
@@ -109,6 +111,40 @@ def _confine_file_value(value_str):
         raise ValueError("file parm value is not a valid path (%s)" % (str(exc)[:80]))
 
 
+# One file in a value that holds several, the way Houdini splits it: at spaces, tabs and line breaks, with
+# quotes only around a whole path.
+_LIST_ITEM = re.compile(r"""\s*(?:"([^"]+)"|'([^'"]+)'|([^\s"']+))(?=\s|$)""", re.ASCII)
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+
+
+def _confine_file_list(value_str):
+    """Confine every file in the value of a parm that takes several. Each one is stored as a full path, in
+    double quotes if it has a space in it, so Houdini reads the same files that were checked."""
+    v = value_str.strip()
+    if not v:
+        return value_str
+    if '"' not in v and os.path.isfile(os.path.join(_effective_working_dir(), v)):
+        items = [v]  # one file with a space in its path
+    else:
+        items, at = [], 0
+        while at < len(v):
+            m = _LIST_ITEM.match(v, at)
+            if m is None:
+                raise ValueError("cannot tell the files in this value apart. Put a space between two files, and "
+                                 "double quotes around a path that has a space in it: %r" % value_str)
+            items.append(next(g for g in m.groups() if g is not None))
+            if _URL.match(items[-1]):
+                raise ValueError("this value takes files in the working directory, not a URL: %r" % items[-1])
+            at = m.end()
+    try:
+        return " ".join(list_item(_confine_file_value(i)) for i in items)
+    except (ValueError, PermissionError) as exc:
+        if len(items) == 1:
+            raise ValueError(str(exc))
+        raise ValueError("this value is read as %d files; put double quotes around a path that has a space in "
+                         "it (%s)" % (len(items), exc))
+
+
 # ── (5b) plain string parms that end up in a file path ───────────────────────────────────────────────
 # Some nodes keep a whole path in a Regular string parm (a File Cache's `sopoutput`), and many build one
 # from pieces (`cachedir`/`cachename`_`versionstr`). No list of node names is kept: a piece is found by
@@ -163,6 +199,19 @@ def _has_file_picker(parm):
     return "filechooser_mode" in tags or bool(_FILE_BUTTON.search(tags.get("script_action", "")))
 
 
+def _takes_several_files(parm, seen=()):
+    """True if Houdini reads several files from the parm's value: its button picks several, or a parm that
+    does so gets the whole value of this one (the `filepath` of an Asset Reference)."""
+    try:
+        if "selectMultipleFilesForParm" in parm.parmTemplate().tags().get("script_action", ""):
+            return True
+    except Exception:  # noqa: BLE001
+        return False
+    seen = tuple(seen) + (parm.path(),)
+    return any(_takes_several_files(dst, seen) for dst in _links(parm)
+               if dst.path() not in seen and _STRING_REF.fullmatch(_parm_text(dst).strip("` ")))
+
+
 def _parm_text(parm):
     """A parm's expression, else its raw string."""
     for read in (parm.expression, parm.unexpandedString):
@@ -175,6 +224,10 @@ def _parm_text(parm):
 
 def _links(parm):
     """The string parms whose text refers to `parm`, also through a computed name on the same node."""
+    try:  # some node types build their inside on first use, and until then a link in there is not reported
+        parm.node().allSubChildren(True, True, True)
+    except Exception:  # noqa: BLE001 — this node cannot have an inside
+        pass
     found = [p for p in parm.parmsReferencingThis() if _string_type(p) is not None]
     base = parm.name().rstrip("0123456789")
     if base != parm.name():  # a computed name is a base name plus the number of a multiparm instance
@@ -224,6 +277,8 @@ def _confine_text_value(parm, value_str):
     file path out of the working directory. Node paths, USD paths and patterns pass unchanged."""
     if _string_type(parm) != hou.stringParmType.Regular:
         return value_str  # FileReference is confined in _coerce; a node reference is not a file
+    if _takes_several_files(parm):
+        return _confine_file_list(value_str)
     if _holds_path(parm):
         return _confine_file_value(value_str)
     v = value_str.strip()
@@ -383,7 +438,8 @@ def _coerce(parm, value_str):
     if t == hou.parmTemplateType.String:
         _reject_expr_value(value_str)
         if _is_file_reference(pt):
-            return _confine_file_value(value_str)   # (5) confine file-path parms to the working dir
+            # (5) confine file-path parms to the working dir
+            return (_confine_file_list if _takes_several_files(parm) else _confine_file_value)(value_str)
         return _confine_text_value(parm, value_str)  # (5b) and the plain strings a path is built from
 
     if t == hou.parmTemplateType.Menu:

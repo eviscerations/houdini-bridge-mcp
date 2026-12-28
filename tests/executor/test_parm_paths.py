@@ -4,14 +4,14 @@ Many nodes keep a path, or a piece of one, in a plain string parm (a File Cache'
 and `versionstr`). The executor finds those by following the node's own parm links. This checks that such a
 parm takes a plain name or a path in the working directory only, that the order of the calls does not
 matter, that a set lands in the parm that was checked, and that node paths, USD paths and patterns still
-pass unchanged. Nothing is written to disk."""
+pass unchanged. One small USD file is written to the working directory and removed again."""
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
 import hou  # noqa: E402
 from houdini_executor import server  # noqa: E402
-from houdini_executor.handlers import material, parms, render_waveB, usd_author2  # noqa: E402
+from houdini_executor.handlers import material, parms, render_waveB, usd, usd_author2  # noqa: E402
 
 FAIL = []
 BASE = os.path.realpath(server._effective_working_dir())  # noqa: SLF001
@@ -76,6 +76,12 @@ refused("a piece that is switched off", n, "versionstr", "/../../a")
 n.parm("filemethod").set(1)
 refused("a piece while an explicit file is used", n, "cachename", "/../../a")
 
+# --- a node that builds its inside on first use ------------------------------------------------------------------
+for piece in ("datasetbasename", "kernelbasename"):
+    n = hou.node("/obj").createNode("topnet").createNode("ml_regressionkernel")
+    refused("a new ml_regressionkernel", n, piece, "../../a")
+    accepted("ml_regressionkernel", n, piece, "set_v2")
+
 # --- links that take the "/" out, and links with a computed name ----------------------------------------------
 n = STAGE.createNode("componentoutput")
 accepted("a USD path that names a file", n, "rootprim", "/chair")
@@ -103,17 +109,50 @@ for where, type_name, name in ((STAGE, "reference::2.0", "filepath1"), (STAGE, "
             refused(type_name, n, name, value, fn=fn, key=key)
         accepted(type_name, n, name, A_USD, fn=fn, key=key)
         accepted(type_name, n, name, "assets/a.usd", os.path.join(BASE, "assets", "a.usd"), fn=fn, key=key)
-        accepted(type_name, n, name, "Lato Bold", fn=fn, key=key)
+        if name in ("string1", "font"):  # the others take files only
+            accepted(type_name, n, name, "Lato Bold", fn=fn, key=key)
 n = hou.node("/obj").createNode("topnet").createNode("hqueuescheduler")
 refused("hqueuescheduler", n, "pdg_workingdir", "../a")
 refused("hqueuescheduler", n, "pdg_workingdir", "//server/a")
 
-# --- one value, one path: these nodes split it at the spaces ------------------------------------------------------
-for type_name, name in (("reference::2.0", "filepath1"), ("assetreference", "filepath")):
+# --- several files in one value: Houdini splits it at the spaces, so each file is checked by itself ---------------
+def item(*parts):
+    return server.list_item(os.path.join(BASE, *parts))
+
+
+SPACED = os.path.join(BASE, "hmcp parm paths", "a b.usda")
+os.makedirs(os.path.dirname(SPACED), exist_ok=True)
+with open(SPACED, "w") as f:
+    f.write('#usda 1.0\n(\n    defaultPrim = "a"\n)\ndef Xform "a"\n{\n}\n')
+for type_name, name in (("reference::2.0", "filepath1"), ("assetreference", "filepath"),
+                        ("componentgeometry", "sourceusdref"), ("editmaterialproperties", "reffilepath")):
     n = STAGE.createNode(type_name)
-    for second in (OUTSIDE, '"%s"' % OUTSIDE, "../a.usd", "/abs/a.usd", "//server/a.usd"):
-        refused("a second path in " + type_name, n, name, "%s %s" % (A_USD, second))
-    accepted("a space in a name in " + type_name, n, name, os.path.join(BASE, "my shots", "a b.usd"))
+    for fn, key in ((parms.set_parm, "parm"), (material.shader_set_param, "param")):
+        for gap in (" ", "\t", "\n"):
+            for second in (OUTSIDE, '"%s"' % OUTSIDE, "'%s'" % OUTSIDE, "../a.usd", "b/../../a.usd", "x/../../../a.usd", "/abs/a.usd",
+                           "//server/a.usd", "~/../../a.usd", "$HIP/../a.usd", "file:a.usd", "file:///abs/a.usd"):
+                refused("a second path in " + type_name, n, name, "a.usd%s%s" % (gap, second), fn=fn, key=key)
+            accepted("two names in " + type_name, n, name, "a.usd%sb.usd" % gap,
+                     item("a.usd") + " " + item("b.usd"), fn=fn, key=key)
+        for unclear in ('a.usd"b.usd"', '"a.usd', '"a.usd""b.usd"', "a.usd'b.usd'"):
+            refused("a value that cannot be split in " + type_name, n, name, unclear, fn=fn, key=key)
+        accepted("quotes in " + type_name, n, name, '"my shots/a b.usd" c.usd',
+                 item("my shots", "a b.usd") + " " + item("c.usd"), fn=fn, key=key)
+        for one in (SPACED, '"%s"' % SPACED, "hmcp parm paths/a b.usda"):
+            accepted("one file with spaces in " + type_name, n, name, one, item("hmcp parm paths", "a b.usda"), fn=fn, key=key)
+        accepted(type_name, n, name, "", fn=fn, key=key)
+n = STAGE.createNode("reference::2.0")
+parms.set_parm({"node": n.path(), "parm": "filepath1", "value": SPACED})
+n.parm("primpath1").set("/a")
+chk("Houdini reads the file with spaces", any(os.path.realpath(x.realPath) == os.path.realpath(SPACED)
+                                              for x in n.stage().GetUsedLayers() if x.realPath))
+n = hou.node(usd.usd_import({"path": SPACED})["node"])
+chk("usd_import takes a file with spaces as one", n.parm("filepath1").unexpandedString() == item("hmcp parm paths", "a b.usda"))
+chk("usd_import takes one file", tries(usd.usd_import, path=os.path.join(BASE, "a.usd b/../../c.usd")) is not None)
+n = hou.node(usd.usd_import({"path": os.path.join(BASE, "a.usd b.usd")})["node"])
+chk("usd_import never makes two files of one path", n.parm("filepath1").unexpandedString() == item("a.usd b.usd"))
+os.remove(SPACED)
+os.rmdir(os.path.dirname(SPACED))
 
 # --- what is not a file path passes unchanged ------------------------------------------------------------------
 n = GEO.createNode("object_merge")

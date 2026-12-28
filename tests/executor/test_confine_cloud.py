@@ -118,8 +118,14 @@ for bad in ("$F4:e", "${F4:e}", "${F4}:e", "a\\$F4"):
 for good in ("my shots/a b.usd", "shot 01, take 2/a.usd", "a - b.usd", "Bob's shots/a.usd", "wait ...usd"):
     chk("allows " + good, not refused(server.confined_path, os.path.join(BASE, good)))
 for bad in ("a.usd /b/c.usd", "a.usd  //server/c.usd", "a.usd C:/c.usd", "a.usd\tC:c.usd", "a.usd\n/c.usd", 'a.usd "/b/c.usd"',
-            '"a.usd" "/b/c.usd"', "a.usd '/b/c.usd", "a.usd ../c.usd", "a.usd ~/c.usd", "a.usd;/c.usd", "a.usd,/c.usd"):
+            '"a.usd" "/b/c.usd"', "a.usd '/b/c.usd", "a.usd ../c.usd", "a.usd ~/c.usd", "a.usd;/c.usd", "a.usd,/c.usd",
+            "a.usd file:c.usd", "a.usd file:///b/c.usd", "d/e/a.usd b/../../../c.usd", "d/a.usd\tb/../c.usd", "d/a.usd\nb/../c.usd"):
     chk("refuses " + ascii(bad), refused(server.confined_path, os.path.join(BASE, bad), error=PermissionError))
+chk("allows a step up without a space", not refused(server.confined_path, os.path.join(BASE, "d/../a.usd")))
+chk("a list item without a space is unchanged", server.list_item(os.path.join("x", "a.usd")) == os.path.join("x", "a.usd"))
+for item in ("a b.usd", "a\tb.usd", "Bob's.usd"):
+    chk("quotes the list item " + ascii(item), server.list_item(os.path.join("x", item)) == '"x/%s"' % item)
+chk("refuses a quote in a list item", refused(server.list_item, 'a".usd', error=PermissionError))
 for good in ("smoke", "smoke_v1.2", "$OS", "$OS.$F4", "$(CHANNEL)", "*crag.usd", "wood_\u00e9"):
     chk("allows the name " + ascii(good), not refused(server.safe_name, good) and server.safe_name(good) == good)
 for bad in ("../a", "a/b", "a\\b", "C:a", "..", "$HIPNAME", "${F:e}", ".${F}."):
