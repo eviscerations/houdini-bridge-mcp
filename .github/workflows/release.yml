@@ -6,7 +6,7 @@ name: Release
 
 on:
   release:
-    types: [created]
+    types: [published]   # not `created`: GitHub skips that for a release first saved as a draft
 
 permissions:
   contents: write   # required to upload release assets
