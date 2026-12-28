@@ -4,7 +4,7 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] — 2026-12-28
 
 ### Added
 - **Linux build** (x86_64), attached to each release as `houdini-bridge-mcp-linux-x86_64.tar.gz`, with
@@ -14,6 +14,7 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 
 ### Changed
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
+- Text with a backtick is refused in every tool, as `set_parm` already did.
 
 ## [0.1.0] — 2026-08-06
 

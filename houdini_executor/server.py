@@ -48,7 +48,7 @@ DEV_RELOAD = False
 MAX_BODY_BYTES = 1_048_576  # 1 MB request-body cap (DoS guard)
 MAIN_THREAD_TIMEOUT = 60.0
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 # ── main-thread marshalling ──────────────────────────────────────────────────
