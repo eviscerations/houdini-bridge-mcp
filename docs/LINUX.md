@@ -55,9 +55,10 @@ If `ufw` or `firewalld` is also running, allow the port there too for `lan` mode
 
 To undo it: `sudo bash scripts/harden-firewall.sh --port 8765 --remove`
 
-The script adds one nftables table and one small systemd service that loads it. `nft flush ruleset`
-wipes every table on the computer, this one included, and the executor cannot see that. Run the script
-again if you ever use that command.
+The script adds one nftables table, one small systemd service that loads it, and one settings file that makes
+the system's own nftables service load it again whenever that service clears the rules. Typing
+`nft flush ruleset` yourself is different: it wipes every table on the computer, this one included, and
+the executor cannot see that. Run the script again if you ever use that command.
 
 ## 4. Connect your AI client
 
