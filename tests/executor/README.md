@@ -35,6 +35,8 @@ Local hython (Tier 3, correctness):
 - **`test_confinement.py`** — the write-confinement boundary against real Houdini: `confined_path()`
   accepts in-dir and rejects outside-WD absolutes + `../` traversal; `export_usd` stays confined and
   flattens sublayers (no write escaping the working directory).
+- **`test_parm_paths.py`** — string parms that a node builds a file path from take a plain name or a path in
+  the working directory; node paths, USD paths and patterns pass unchanged; a set never lands in a linked parm.
 - **`test_a1_regressions.py`** — locked-in regressions for the bugs the long-chain integration hunt
   found (cross-network operands, cloud voxel size, shader value routing, error surfacing, fracture
   count, NURBS polywire, vellum solve). Each reproduces the original failing condition.

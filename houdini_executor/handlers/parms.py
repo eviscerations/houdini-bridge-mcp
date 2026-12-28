@@ -35,6 +35,8 @@ any value is written; any violation RAISES ``ValueError`` (fail-closed) — neve
      the gateway. It is resolved (relative → against the working dir) and required to sit under
      ``HMCP_WORKING_DIR`` via ``confined_path`` (realpath, junction/symlink-safe); an escape RAISES.
      Empty clears the parm. This is data-confinement (a file parm is never RCE), required before public.
+     Many nodes also build a file path from plain string parms (a File Cache's ``cachename``). Those are
+     found by following the node's own parm links, and take a plain name (see ``_confine_text_value``).
 
 ``get_parm`` is read-only + data-only: it returns the parm's evaluated + raw value, type, whether it
 currently holds an expression/keyframes, and whether it is a denied code parm (so an agent can see an
@@ -42,9 +44,11 @@ injected expression). It never writes.
 """
 
 import os
+import re
 
 import hou
-from houdini_executor.server import endpoint, resolve_node, confined_path, _effective_working_dir
+from houdini_executor.server import (endpoint, resolve_node, confined_path, safe_name,
+                                     _effective_working_dir)
 
 
 # ── (2) expression-language string-value rejects (mirror vex_validator raw-string rejects) ──────────
@@ -103,6 +107,150 @@ def _confine_file_value(value_str):
         raise ValueError("file parm value must stay inside the working directory (%s)" % exc)
     except OSError as exc:
         raise ValueError("file parm value is not a valid path (%s)" % (str(exc)[:80]))
+
+
+# ── (5b) plain string parms that end up in a file path ───────────────────────────────────────────────
+# Some nodes keep a whole path in a Regular string parm (a File Cache's `sopoutput`), and many build one
+# from pieces (`cachedir`/`cachename`_`versionstr`). No list of node names is kept: a piece is found by
+# following `parmsReferencingThis()`, which reports a link whether or not a switch on the node currently
+# uses it, so the order in which parms are set does not matter. A link whose parm name is computed, as in
+# `chs("name"+opdigits($CH))`, is not reported, so `_links` finds those in the node's own parms. Links made
+# in Python code, and paths that a node joins in its own compiled code, cannot be seen this way.
+_PATH_START = re.compile(r"\s*\$\{?(?:HIP|JOB|HOME|TEMP|HFS|HOUDINI_(?!HQUEUE_SERVER)[A-Z_]+)(?![A-Za-z0-9_])")
+_STRING_REF = re.compile(r"""\bchs(?:raw|op)?\s*\(\s*["']([^"']+)["']\s*\)""")
+_COMPUTED_REF = re.compile(r"""\bchs(?:raw|op)?\s*\(\s*["']([^"']+)["']\s*\+""")
+_DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]|\\\\")
+
+
+def _string_type(parm):
+    """The hou.stringParmType of a String parm, else None."""
+    try:
+        pt = parm.parmTemplate()
+        return pt.stringType() if pt.type() == hou.parmTemplateType.String else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _holds_path(parm, seen=()):
+    """True if the parm holds a whole file path: a FileReference, or a Regular string whose DEFAULT is
+    built on one (`$HIP/...`, or a reference to a parm that holds a path). The default comes with the node
+    type, so the answer stays the same after the parm has been set."""
+    kind = _string_type(parm)
+    if kind == hou.stringParmType.FileReference:
+        return True
+    if kind != hou.stringParmType.Regular or parm.name() in seen:
+        return False
+    pt = parm.parmTemplate()
+    text = " ".join(str(d) for d in tuple(pt.defaultExpression()) + tuple(pt.defaultValue()))
+    if _PATH_START.match(text):
+        return True
+    for name in set(_STRING_REF.findall(text)):
+        other = None if "/" in name else parm.node().parm(name)
+        if other is not None and _holds_path(other, tuple(seen) + (parm.name(),)):
+            return True
+    return False
+
+
+def _parm_text(parm):
+    """A parm's expression, else its raw string."""
+    for read in (parm.expression, parm.unexpandedString):
+        try:
+            return read()
+        except Exception:  # noqa: BLE001 — no expression / not a string parm
+            pass
+    return ""
+
+
+def _links(parm):
+    """The string parms whose text refers to `parm`, also through a computed name on the same node."""
+    found = [p for p in parm.parmsReferencingThis() if _string_type(p) is not None]
+    base = parm.name().rstrip("0123456789")
+    if base != parm.name():  # a computed name is a base name plus the number of a multiparm instance
+        found += [p for p in parm.node().parms()
+                  if _string_type(p) is not None and base in _COMPUTED_REF.findall(_parm_text(p))]
+    return found
+
+
+def _slashes_removed(text, name):
+    """True if every reference to the parm `name` in `text` splits it on "/" or replaces the "/"."""
+    ref = r"""\bchs(?:raw|op)?\s*\(\s*["'](?:[^"']*/)?%s["']\s*\)""" % re.escape(name)
+    cleaned = re.findall(r"""\bstr(?:split|replace)\s*\(\s*""" + ref + r"""\s*,\s*["']/["']""", text)
+    return bool(cleaned) and len(cleaned) == len(re.findall(ref, text))
+
+
+def _path_piece(parm):
+    """Follow the links from `parm` to the parms that hold a file path. Returns "whole" if one of them
+    gets the value as it is, "split" if the links take the "/" out of it first, or None."""
+    found, seen, todo = None, set(), [(parm, False)]
+    while todo:
+        src, split = todo.pop()
+        for dst in _links(src):
+            dst_split = split or _slashes_removed(_parm_text(dst), src.name())
+            key = (dst.path(), dst_split)
+            if key in seen:
+                continue
+            seen.add(key)
+            if not _holds_path(dst):
+                todo.append((dst, dst_split))
+            elif dst_split:
+                found = "split"
+            else:
+                return "whole"
+    return found
+
+
+def reject_folder_step(name, value):
+    """Raise ValueError if `value`, which a node turns into a file name by splitting it on "/", has a
+    backslash or a '..' step in it."""
+    if "\\" in value or any(p.strip() and not p.strip(". ") for p in value.split("/")):
+        raise ValueError("'%s' becomes part of a file name, so it cannot contain a backslash or a '..' "
+                         "step, got %r" % (name, value))
+
+
+def _confine_text_value(parm, value_str):
+    """Return the value to store in a plain (Regular) string parm, or raise ValueError if it could take a
+    file path out of the working directory. Node paths, USD paths and patterns pass unchanged."""
+    if _string_type(parm) != hou.stringParmType.Regular:
+        return value_str  # FileReference is confined in _coerce; a node reference is not a file
+    if _holds_path(parm):
+        return _confine_file_value(value_str)
+    v = value_str.strip()
+    dots_only = bool(v) and not v.strip(". ")
+    if not dots_only and ".." not in v and not any(c in v for c in "/\\:"):
+        return value_str  # a plain name
+    piece = _path_piece(parm)
+    if piece == "whole":
+        if dots_only:
+            raise ValueError("'%s' becomes part of a file name, so it needs more than dots" % parm.name())
+        try:
+            safe_name(v)
+        except ValueError:
+            raise ValueError("'%s' becomes part of a file name, so it takes a plain name without a folder "
+                             "(no / \\ .. or :), got %r" % (parm.name(), value_str))
+    elif piece == "split":
+        reject_folder_step(parm.name(), v)
+    elif _DRIVE_PATH.match(v):
+        _confine_file_value(v)
+    return value_str
+
+
+def _set_literal(parm, value):
+    """Clear any channel/keyframe/expression, then set `parm` itself. hou follows a reference: if the parm
+    holds only `chs("../other")`, a set lands in that other parm, which was not the one that was checked."""
+    def clear():
+        try:
+            parm.deleteAllKeyframes()
+        except Exception:  # noqa: BLE001 — no keyframes to clear is fine
+            pass
+        return parm.getReferencedParm()
+
+    other = clear()
+    if other != parm:  # the reference is in the text of the parm, which only a revert takes away
+        parm.revertToDefaults()
+        other = clear()
+    if other != parm:
+        raise ValueError("it is linked to '%s'; set that one instead" % other.path())
+    parm.set(value)
 
 
 # ── (1a) NAME denylist ──────────────────────────────────────────────────────────────────────────────
@@ -222,7 +370,7 @@ def _coerce(parm, value_str):
         _reject_expr_value(value_str)
         if _is_file_reference(pt):
             return _confine_file_value(value_str)   # (5) confine file-path parms to the working dir
-        return value_str
+        return _confine_text_value(parm, value_str)  # (5b) and the plain strings a path is built from
 
     if t == hou.parmTemplateType.Menu:
         # Menu parms accept an integer index or a token string. Prefer int when the value is an
@@ -302,11 +450,7 @@ def set_parm(params):
 
     # (3) LITERAL-ONLY: clear any channel/keyframe/expression, then plain .set — never setExpression.
     try:
-        parm.deleteAllKeyframes()
-    except Exception:  # noqa: BLE001 — no keyframes to clear is fine
-        pass
-    try:
-        parm.set(coerced)
+        _set_literal(parm, coerced)
     except Exception as exc:  # noqa: BLE001
         raise ValueError("parm '%s' on %s could not be set to %r: %s"
                          % (parm.name(), node.path(), coerced, str(exc)[:120]))
