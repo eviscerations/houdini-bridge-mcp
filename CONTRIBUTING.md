@@ -52,7 +52,9 @@ The dev loop is fast because the two halves reload independently:
 A tool exists in two places that must stay in exact sync: the typed handler in the executor, and its declaration in the gateway catalog.
 
 1. **Handler** — add an `@endpoint("name")` function in the right group under `handlers/<group>.py`. Keep it data-only: run filesystem params through the existing `confined_path`, set uncertain node parms with `_try_set`, and clamp numeric inputs.
-2. **Catalog** — add a matching `ToolDef` under `gateway/src/tools/` with the params declared in exact sync with the handler.
+2. **Catalog** — add a matching `ToolDef` in the file for its topic under `gateway/src/tools/`, with the params declared in exact sync with the handler. To find the right file, search that folder for the name of a similar tool, or read the list at the top of `gateway/src/tools/mod.rs`.
+   - Keep each file under about 800 lines, so it stays easy to read on GitHub.
+   - To start a new file, copy the top of a neighbouring one, then add a `mod` line and a `tools()` line for it in the `mod.rs` of the same folder. If you forget one of those lines, `tests/executor/test_catalog_parity_cloud.py` lists the handlers that have no tool, once `cargo test` has rewritten `reference/catalog.json`.
 3. **Gate** — the handler must be `py_compile`-clean (`py -3.14 -m py_compile <file>`) and the gateway must pass `cargo build --release` (or `cargo check` while iterating).
 4. **Test** — reload the handler and exercise it against a live scene; it exposes to the AI at the next gateway rebuild.
 
