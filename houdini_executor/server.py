@@ -322,6 +322,23 @@ def _assert_no_rce_endpoints():
                            + ", ".join(offenders))
 
 
+def _reject_backticks(value, where="params"):
+    """Houdini runs text between backticks in a string parm as an HScript expression, even when the parm
+    was set as a literal. No typed tool needs one from a caller, so refuse it before any handler runs.
+    Some handlers json.loads() a string param, so its escaped form (backslash, u0060) is refused too."""
+    if isinstance(value, str):
+        if "`" in value or "\\u0060" in value:
+            raise ValueError("REFUSED: %s contains a backtick. Houdini runs text between backticks as an "
+                             "expression; send a literal value (use plain quotes in notes and messages)." % where)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            _reject_backticks(k, where)
+            _reject_backticks(v, "'%s'" % k)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            _reject_backticks(v, where)
+
+
 def _dispatch(name, request):
     spec = _REGISTRY.get(name)
     if spec is None:
@@ -340,6 +357,7 @@ def _dispatch(name, request):
         return hwebserver.Response(json.dumps({"error": "invalid json"}),
                                    status=422, content_type="application/json")
     try:
+        _reject_backticks(params)
         result = run_on_main(spec["fn"], params)
         return hwebserver.Response(json.dumps({"ok": True, "result": _jsonable(result)}),
                                    content_type="application/json")
