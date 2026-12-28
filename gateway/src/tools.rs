@@ -27710,6 +27710,26 @@ mod tests {
         let _ = fs::remove_dir_all(&outside);
     }
 
+    // The same escape on Linux/macOS, where the tunnel is a plain symlink.
+    #[cfg(unix)]
+    #[test]
+    fn confine_rejects_symlink_escaping_root() {
+        let base = std::env::temp_dir().join(format!("hmcp_symtest_{}", std::process::id()));
+        let (root, outside) = (base.join("root"), base.join("outside"));
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        let root = root.canonicalize().unwrap();
+        fs::write(outside.join("secret.txt"), b"top secret").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("escape")).unwrap();
+
+        assert!(confine_path(&root, "escape/secret.txt", false).is_err(), "read escaped");
+        assert!(confine_path(&root, "escape/planted.txt", true).is_err(), "write escaped");
+        fs::write(root.join("ok.txt"), b"fine").unwrap();
+        assert!(confine_path(&root, "ok.txt", false).is_ok());
+
+        let _ = fs::remove_dir_all(&base); // removes the link itself, never follows it
+    }
+
     #[test]
     fn confine_rejects_parent_dir_traversal_in_tail() {
         // Regression for the `confine_path` tail-walk bug: a `..` reaching the not-yet-existing

@@ -32,6 +32,9 @@ impl Executor {
         // fallback to the default client keeps `connect` infallible.
         let http = reqwest::Client::builder()
             .timeout(REQUEST_TIMEOUT)
+            // Always talk to 127.0.0.1 directly. Studio machines often set `http_proxy`, and a proxy
+            // cannot reach this computer's own loopback address.
+            .no_proxy()
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {

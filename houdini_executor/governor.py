@@ -15,6 +15,7 @@ Design rules (audited):
 
 Thresholds live as MODULE-LEVEL CONSTANTS so they're tunable without touching handler code.
 """
+import sys
 
 # ── band thresholds (GB) ─────────────────────────────────────────────────────
 # Tuned to the 12 GB card WITH margin: system-wide VRAM avail fluctuates ~±0.1 GB call-to-call
@@ -128,9 +129,28 @@ def classify_band(vram_avail_gb, ram_avail_gb, vram_known=True):
     return "ok", g
 
 
+def read_proc_kb(path):
+    """Linux: the `Name:  123 kB` lines of a /proc file as {name: kB}."""
+    out = {}
+    with open(path, encoding="ascii", errors="replace") as fh:
+        for line in fh:
+            name, _, rest = line.partition(":")
+            parts = rest.split()
+            if len(parts) == 2 and parts[1] == "kB" and parts[0].isdigit():
+                out[name] = int(parts[0])
+    return out
+
+
 def _read_ram_gb():
     """System RAM (avail_gb, total_gb) via a small GlobalMemoryStatusEx ctypes call — mirrors the one
-    in scene.mem(). Returns (None, None) on any failure (fail-soft). No `hou` needed."""
+    in scene.mem(); on Linux, /proc/meminfo. Returns (None, None) on any failure (fail-soft). No
+    `hou` needed."""
+    if sys.platform.startswith("linux"):
+        try:
+            m = read_proc_kb("/proc/meminfo")
+            return round(m["MemAvailable"] / 1024.0 ** 2, 1), round(m["MemTotal"] / 1024.0 ** 2, 1)
+        except (OSError, KeyError):
+            return None, None
     import ctypes
     from ctypes import wintypes
     gb = 1024.0 ** 3

@@ -355,7 +355,32 @@ impl App {
         });
     }
 
+    // ── Harden network (Linux) — run scripts/harden-firewall.sh as root via pkexec ──────
+    // pkexec shows the desktop's own password prompt. Same port rule as the Windows version below.
+    #[cfg(not(windows))]
+    fn spawn_harden(&mut self) {
+        let root = resource_root(&self.config);
+        let script = root.join("scripts").join("harden-firewall.sh");
+        if !script.exists() {
+            self.note(false, "harden", format!("script not found · {}", fwd(&script)));
+            return;
+        }
+        let port = crate::config::resolve_executor_port(self.config.executor_port).to_string();
+        match std::process::Command::new("pkexec")
+            .arg("/bin/bash")
+            .arg(&script)
+            .args(["--port", port.as_str(), "--mode", "loopback"])
+            .spawn()
+        {
+            Ok(_) => self.note(true, "harden", "firewall script launched — approve the password prompt".into()),
+            Err(e) => self.note(false, "harden", format!(
+                "launch failed · {e} · run it in a terminal: sudo bash {} --port {port}", fwd(&script)
+            )),
+        }
+    }
+
     // ── Harden network — shell scripts/harden-firewall.ps1 elevated (UAC) ──────
+    #[cfg(windows)]
     fn spawn_harden(&mut self) {
         let root = resource_root(&self.config);
         let script = root.join("scripts").join("harden-firewall.ps1");
@@ -848,7 +873,7 @@ impl App {
         ui.label(RichText::new("Network").strong().color(TEXT));
         ui.label(
             RichText::new(
-                "Add the Windows Firewall rule that scopes the executor port (loopback-only by \
+                "Add the firewall rule that scopes the executor port (loopback-only by \
                  default). Required before the executor will arm.",
             )
             .small()
@@ -1134,7 +1159,7 @@ fn merge_write_arm(cfg: &Config, updates: serde_json::Value) -> std::io::Result<
         std::fs::create_dir_all(p)?;
     }
     let text = serde_json::to_string_pretty(&serde_json::Value::Object(obj)).unwrap_or_default();
-    std::fs::write(&path, text)?;
+    crate::config::write_private(&path, &text)?;
     Ok(path)
 }
 
@@ -1147,12 +1172,16 @@ fn copy_into(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The Houdini user pref dir: `HOUDINI_USER_PREF_DIR` if set, else `<USERPROFILE>/Documents/houdini21.0`.
+/// The Houdini user pref dir: `HOUDINI_USER_PREF_DIR` if set, else `<USERPROFILE>/Documents/houdini21.0`
+/// on Windows and `~/houdini21.0` on Linux.
 fn houdini_pref_dir() -> PathBuf {
     if let Ok(p) = std::env::var("HOUDINI_USER_PREF_DIR") {
         if !p.is_empty() {
             return PathBuf::from(p);
         }
+    }
+    if cfg!(target_os = "linux") {
+        return dirs::home_dir().unwrap_or_default().join("houdini21.0");
     }
     let home = std::env::var("USERPROFILE")
         .ok()

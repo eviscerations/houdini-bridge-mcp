@@ -644,22 +644,26 @@ def _reload(params):
     return {"reloaded": sorted(reloaded), "registry": len(_REGISTRY)}
 
 
-# ── H1 transport gate (Windows Firewall) ─────────────────────────────────────
+# ── H1 transport gate (Windows Firewall / nftables on Linux) ─────────────────
 def firewall_rule_name(port, mode="loopback") -> str:
     """Name of the firewall rule that scopes the executor port for the given network_mode.
     loopback -> the inbound-block rule; lan -> the scoped inbound-allow rule. Kept in exact sync
-    with scripts/harden-firewall.ps1 (which creates rules by these names)."""
+    with scripts/harden-firewall.ps1 (which creates rules by these names) and, on Linux, with
+    scripts/harden-firewall.sh (which installs a systemd service named <rule name>.service)."""
     if mode == "lan":
         return f"houdini-bridge-mcp-allow-lan-{int(port)}"
     return f"houdini-bridge-mcp-deny-inbound-{int(port)}"
 
 
 def _firewall_rule_present(name) -> bool:
-    """True iff a Windows Firewall rule with this exact name exists. `netsh ... show rule name=<n>`
-    exits 0 when present, non-zero ("No rules match") when absent. Non-Windows: True (this is a
-    Windows control; the tool is Windows-first, other platforms are out of scope for the gate)."""
+    """True iff the rule with this exact name is in place. Windows: `netsh ... show rule name=<n>`
+    exits 0 when present, non-zero ("No rules match") when absent. Linux: reading nftables needs root,
+    so ask systemd whether the service that loads the rule is active, which any user may do. Other
+    platforms have no rule to check, so False (fail-closed)."""
+    if sys.platform.startswith("linux"):
+        return _linux_firewall_service_active(name)
     if os.name != "nt":
-        return True
+        return False
     import subprocess
     try:
         r = subprocess.run(
@@ -670,6 +674,31 @@ def _firewall_rule_present(name) -> bool:
         return r.returncode == 0
     except Exception:  # noqa: BLE001 — any failure to verify => treat as ABSENT (fail-closed)
         return False
+
+
+def _linux_firewall_service_active(name) -> bool:
+    """True iff systemd reports <name>.service (installed by scripts/harden-firewall.sh) as active."""
+    import shutil
+    import subprocess
+    systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
+    if systemctl is None:
+        return False
+    # Houdini puts its own libraries on LD_LIBRARY_PATH; a system program must not load those.
+    env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "LD_PRELOAD")}
+    try:
+        r = subprocess.run([systemctl, "is-active", "--quiet", "%s.service" % name],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=10, env=env)
+        return r.returncode == 0
+    except Exception:  # noqa: BLE001 — any failure to verify => treat as ABSENT (fail-closed)
+        return False
+
+
+def _harden_hint(port, mode) -> str:
+    """The command that creates the rule this machine is missing, for the refusal message."""
+    if sys.platform.startswith("linux"):
+        return "sudo bash scripts/harden-firewall.sh --port %d --mode %s%s" % (
+            port, mode, " --subnet <your network, e.g. 192.168.1.0/24>" if mode == "lan" else "")
+    return "scripts/harden-firewall.ps1 as admin (-Mode %s for this mode)" % mode
 
 
 def firewall_gate_satisfied(port, mode) -> bool:
@@ -720,15 +749,15 @@ def arm():
         raise RuntimeError("executor already armed; run teardown() first")
 
     # H1 transport gate — checked BEFORE marking running, so a refusal leaves a clean retry state.
-    # hwebserver.run() cannot bind loopback-only; without the Windows Firewall rule matching
-    # NETWORK_MODE the executor port's reach is left to Windows defaults, so refuse to arm
+    # hwebserver.run() cannot bind loopback-only; without the firewall rule matching
+    # NETWORK_MODE the executor port's reach is left to the system's defaults, so refuse to arm
     # (fail-closed) unless the operator knowingly opted out via arm.json "allow_insecure_bind": true.
     if not ALLOW_INSECURE_BIND and not firewall_gate_satisfied(PORT, NETWORK_MODE):
         raise RuntimeError(
             "refusing to arm: firewall rule '%s' for network_mode=%s is missing, so executor port %d "
-            "is not scoped. Run scripts/harden-firewall.ps1 as admin (-Mode %s for this mode), or set "
+            "is not scoped. Run %s, or set "
             "\"allow_insecure_bind\": true in ~/.houdini-bridge-mcp/arm.json to bind on all interfaces knowingly."
-            % (firewall_rule_name(PORT, NETWORK_MODE), NETWORK_MODE, PORT, NETWORK_MODE)
+            % (firewall_rule_name(PORT, NETWORK_MODE), NETWORK_MODE, PORT, _harden_hint(PORT, NETWORK_MODE))
         )
 
     hou.session._HMCP_RUNNING = True

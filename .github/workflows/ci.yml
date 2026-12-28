@@ -25,6 +25,31 @@ jobs:
     # cargo test gates the security boundary: catalog_never_exposes_rce_tools,
     # catalog_names_are_unique, the confine_path traversal cases, and emit_catalog_json.
 
+  gateway-linux:
+    name: gateway build + test (Linux)
+    runs-on: ubuntu-24.04
+    # Built on Rocky Linux 8, the oldest system SideFX lists for Houdini: a program built there also runs on
+    # the newer ones, but not the other way round.
+    container: rockylinux:8
+    steps:
+      - run: dnf install -y -q gcc git python3
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: gateway
+      - run: cargo build --release --locked
+        working-directory: gateway
+      - run: cargo test --locked
+        working-directory: gateway
+      - name: headless gateway answers an MCP client
+        run: python3 tests/linux/test_headless.py gateway/target/release/houdini-bridge-mcp
+      - run: bash scripts/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: houdini-bridge-mcp-linux-x86_64
+          path: houdini-bridge-mcp-linux-x86_64.tar.gz
+
   executor:
     name: python syntax + security tests
     runs-on: windows-latest
@@ -55,3 +80,21 @@ jobs:
     # tool cooks correct geometry. The behavioural tests (handlers cooking real geometry, the A1
     # regressions) need a licensed hython and MUST be run locally before pushing:
     #   hython tests/executor/run_tests.py   (see tests/executor/README.md)
+
+  executor-linux:
+    name: python + firewall tests (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # The same checks as the Windows job above.
+      - run: python -m compileall -q houdini_executor downloader scripts tests
+      - run: python houdini_executor/vex_validator.py
+      - run: python tests/executor/test_confine_cloud.py
+      - run: python tests/executor/test_catalog_parity_cloud.py
+      - run: python tests/executor/test_no_raw_vex_sinks.py
+      - run: python tests/executor/test_construct_smoke_cloud.py
+      # Linux only: does the firewall script really close the port to another computer?
+      - run: sudo bash tests/linux/test_firewall.sh

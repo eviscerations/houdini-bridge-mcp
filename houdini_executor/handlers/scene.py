@@ -1,5 +1,7 @@
 """Scene / utility handlers."""
 
+import sys
+
 import hou
 from houdini_executor.server import endpoint, confined_path, resolve_node
 
@@ -460,9 +462,17 @@ def _vram_report():
         return {"vram": "unavailable", "vram_err": str(e)[:80]}
 
 
-@endpoint("mem")
-def mem(params):
-    """Report process working set + system RAM + Houdini memory/glcache + GPU VRAM (self-monitoring)."""
+def _process_and_system_memory():
+    """Memory of this process and of the machine, in the shape mem() reports it."""
+    if sys.platform.startswith("linux"):
+        from houdini_executor.governor import read_proc_kb
+        gb = 1024.0 ** 2  # /proc reports kB
+        me, m = read_proc_kb("/proc/self/status"), read_proc_kb("/proc/meminfo")
+        total, avail = m["MemTotal"], m["MemAvailable"]
+        return {"working_set_gb": round(me["VmRSS"] / gb, 3),
+                "peak_working_set_gb": round(me["VmHWM"] / gb, 3),
+                "sys_total_gb": round(total / gb, 1), "sys_avail_gb": round(avail / gb, 1),
+                "sys_load_pct": int(round(100.0 * (total - avail) / total))}
     import ctypes
     from ctypes import wintypes
     gb = 1024.0 ** 3
@@ -494,19 +504,25 @@ def mem(params):
     msx = MSX()
     msx.dwLength = ctypes.sizeof(MSX)
     k32.GlobalMemoryStatusEx(ctypes.byref(msx))
+    return {"working_set_gb": round(pmc.WorkingSetSize / gb, 3),
+            "peak_working_set_gb": round(pmc.PeakWorkingSetSize / gb, 3),
+            "sys_total_gb": round(msx.ullTotalPhys / gb, 1),
+            "sys_avail_gb": round(msx.ullAvailPhys / gb, 1), "sys_load_pct": msx.dwMemoryLoad}
+
+
+@endpoint("mem")
+def mem(params):
+    """Report process working set + system RAM + Houdini memory/glcache + GPU VRAM (self-monitoring)."""
     obj = hou.node("/obj")
     geos = [c for c in obj.children() if c.type().name() == "geo"] if obj else []
     try:
         hmem = hou.hscript("memory")[0].strip()
     except Exception as e:
         hmem = "err:" + str(e)[:60]
-    result = {"working_set_gb": round(pmc.WorkingSetSize / gb, 3),
-              "peak_working_set_gb": round(pmc.PeakWorkingSetSize / gb, 3),
-              "sys_total_gb": round(msx.ullTotalPhys / gb, 1),
-              "sys_avail_gb": round(msx.ullAvailPhys / gb, 1), "sys_load_pct": msx.dwMemoryLoad,
-              "geo_count": len(geos),
-              "displayed": [g.name() for g in geos if g.isDisplayFlagSet()][:30],
-              "hscript_memory": hmem}
+    result = _process_and_system_memory()
+    result.update({"geo_count": len(geos),
+                   "displayed": [g.name() for g in geos if g.isDisplayFlagSet()][:30],
+                   "hscript_memory": hmem})
     # Additive GPU VRAM telemetry (fail-soft; never affects the RAM report above).
     result.update(_vram_report())
     return result

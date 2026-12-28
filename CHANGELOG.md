@@ -4,6 +4,17 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Linux build** (x86_64), attached to each release as `houdini-bridge-mcp-linux-x86_64.tar.gz`, with
+  [docs/LINUX.md](docs/LINUX.md). Not yet tried inside a real Houdini on Linux.
+- `scripts/harden-firewall.sh`, the Linux counterpart of `harden-firewall.ps1`. The executor now checks
+  for its rule on Linux and refuses to arm without it, as it does on Windows.
+
+### Changed
+- The gateway always connects to the executor directly, even when `http_proxy` is set.
+
 ## [0.1.0] — 2026-08-06
 
 First public release. Data-only, security-first MCP for **Houdini 21.0.671**.
