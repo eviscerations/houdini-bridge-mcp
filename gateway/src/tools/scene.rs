@@ -221,16 +221,6 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("include_prim_types", Bool, "Include a per-prim-type count histogram (capped at 500k prims)."),
             ],
         },
-        ToolDef {
-            name: "isolate",
-            category: "Scene, navigation & viewport",
-            description: "Crop a point cloud to a region of interest: keep only the points that fall inside an oriented crop box object (uses the box OBJ's own world transform, so a rotated box crops an oriented volume) and delete the rest — trim a scan down to one building/room/area. box = a box OBJ acting as the crop bounds. out optionally writes the cropped cloud to a confined .bgeo/.ply.",
-            params: vec![
-                Param::req("input", NodePath, "SOP node path of the point cloud to crop."),
-                Param::req("box", NodePath, "Box OBJ whose oriented world transform bounds the keep/crop region."),
-                Param::opt("out", FsPath { write: true }, "Optional .bgeo/.ply output of the cropped cloud (confined to the working directory)."),
-            ],
-        },
 
         // ---- scene assembly / prep (NEW lane) ----
         ToolDef {

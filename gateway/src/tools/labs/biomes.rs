@@ -1,4 +1,4 @@
-//! SideFX Labs biomes: define plants and biomes, assign regions, evolve attributes.
+//! Biomes: define plants and biomes, assign regions, evolve attributes.
 //!
 //! Python side: `handlers/labs_biome.py`.
 

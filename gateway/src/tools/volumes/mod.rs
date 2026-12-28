@@ -1,14 +1,16 @@
-//! Terrain & heightfields.
+//! VDB & volumes.
 
-mod biomes;
-mod heightfields;
+mod advanced;
+mod basics;
+mod vdb;
 
 use super::schema::ToolDef;
 
 pub(super) fn tools() -> Vec<ToolDef> {
     [
-        heightfields::tools(),
-        biomes::tools(),
+        vdb::tools(),
+        basics::tools(),
+        advanced::tools(),
     ]
     .into_iter()
     .flatten()

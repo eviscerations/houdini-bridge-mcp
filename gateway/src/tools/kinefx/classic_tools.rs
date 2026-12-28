@@ -1,7 +1,6 @@
-//! Classic bone tools: links, capture attributes, live mocap, DemBones and skin finishing.
+//! Classic bone tools: links, capture attributes, live mocap and DemBones.
 //!
-//! Python side: `handlers/classic_1.py`, `handlers/classic_3.py`, `handlers/classic_4.py`,
-//! `handlers/classic_5.py`.
+//! Python side: `handlers/classic_1.py`, `handlers/classic_3.py`, `handlers/classic_4.py`.
 
 use super::super::schema::Kind::*;
 use super::super::schema::{Param, ToolDef};
@@ -257,74 +256,6 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("weights_smooth", Num { min: 0.0, max: 10000.0 }, "Weights smoothness."),
                 Param::opt("weights_smooth_step", Num { min: 0.0, max: 10000.0 }, "Weights smoothing step size."),
                 Param::opt("max_nonzero", Int { min: 1, max: 16 }, "Max non-zero influences per vertex (clamped)."),
-            ],
-        },
-
-        // ---- Classic rigging: muscle-skin finishing (KineFX) ----
-        ToolDef {
-            name: "skin_properties",
-            category: "KineFX",
-            description: "KineFX Skin Properties (skinproperties) — authors per-point muscle/skin SOLVER property attributes on the input skin (input 0): surface & solid stiffness / damping / bend-stiffness / mass-density / sliding-rate, optionally masked and blended, with a material `preset`. Pure attribute authoring: cooks green and writes only the properties you enable (provide a value to enable that property). Data-only: attribute names + numeric values + benign ordered menus only; no file/code surface.",
-            params: vec![
-                Param::req("geometry", NodePath, "Skin geometry wired to input 0."),
-                Param::opt("name", Str, "Optional node name."),
-                Param::opt("group", Str, "Point group to affect."),
-                Param::opt("group_type", Enum(&["guess", "vertices", "edges", "points", "prims"]), "Group element type."),
-                Param::opt("preset", Enum(&["none", "weak", "blubber", "sponge", "firm"]), "Material property preset."),
-                Param::opt("mask", Str, "Mask attribute name to weight the properties."),
-                Param::opt("invert_mask", Bool, "Invert the mask."),
-                Param::opt("mask_blend", Num { min: 0.0, max: 1.0 }, "Mask blend amount."),
-                Param::opt("surface_stiffness", Num { min: 0.0, max: 1e9 }, "Surface stiffness (enables the property)."),
-                Param::opt("surface_damping", Num { min: 0.0, max: 1e9 }, "Surface damping (enables the property)."),
-                Param::opt("surface_bend_stiffness", Num { min: 0.0, max: 1e9 }, "Surface bend stiffness (enables the property)."),
-                Param::opt("surface_mass_density", Num { min: 0.0, max: 1e9 }, "Surface mass density (enables the property)."),
-                Param::opt("solid_shape_stiffness", Num { min: 0.0, max: 1e9 }, "Solid shape stiffness (enables the property)."),
-                Param::opt("solid_volume_stiffness", Num { min: 0.0, max: 1e9 }, "Solid volume stiffness (enables the property)."),
-                Param::opt("solid_mass_density", Num { min: 0.0, max: 1e9 }, "Solid mass density (enables the property)."),
-                Param::opt("sliding_rate", Num { min: 0.0, max: 1e9 }, "Skin sliding rate (enables the property)."),
-            ],
-        },
-        ToolDef {
-            name: "skin_solidify",
-            category: "KineFX",
-            description: "KineFX Skin Solidify (skinsolidify::2.0) — builds a layered SOLID tet shell around an input skin surface (input 0) for FEM / cloth-style skin simulation: `skin_thickness` + `num_layers` set the shell depth, the element-sizing levers (`min_size`/`max_size`/`rel_density`/`gradation`) drive tet density, and a smoothing relaxation (`iterations`/`step_size`) cleans interior weights. Distinct from `bone_solidify` (single-solid bone-FEM tet). Data-only: numeric values + attribute names only; no file/code surface. The cost-exponential sizing / iteration levers are hard-clamped.",
-            params: vec![
-                Param::req("geometry", NodePath, "Skin surface wired to input 0."),
-                Param::opt("name", Str, "Optional node name."),
-                Param::opt("skin_thickness", Num { min: 1e-5, max: 1e4 }, "Shell thickness."),
-                Param::opt("use_thickness_attrib", Bool, "Drive thickness from a point attribute."),
-                Param::opt("thickness_attrib", Str, "Point attribute holding per-point thickness."),
-                Param::opt("num_layers", Int { min: 1, max: 32 }, "Number of solid tet layers (clamped)."),
-                Param::opt("remesh_surface", Bool, "Remesh the surface before solidifying."),
-                Param::opt("min_size", Num { min: 1e-4, max: 1e4 }, "Min tet element size (clamped)."),
-                Param::opt("max_size", Num { min: 1e-4, max: 1e4 }, "Max tet element size (clamped)."),
-                Param::opt("rel_density", Num { min: 1e-3, max: 100.0 }, "Relative tet density (clamped)."),
-                Param::opt("gradation", Num { min: 0.0, max: 10.0 }, "Element-size gradation."),
-                Param::opt("blur_weight_attrib", Str, "Weight attribute to blur through the shell."),
-                Param::opt("iterations", Int { min: 0, max: 500 }, "Weight-smoothing iterations (clamped)."),
-                Param::opt("step_size", Num { min: 0.0, max: 1.0 }, "Weight-smoothing step size."),
-                Param::opt("enable_surface", Bool, "Emit the surface layer."),
-                Param::opt("enable_interior", Bool, "Emit the interior tets."),
-            ],
-        },
-        ToolDef {
-            name: "skin_deform",
-            category: "KineFX",
-            description: "KineFX Skin Deform (skindeform) — muscle-aware skin finishing over an input skin (input 0): a muscle-blur pass that smooths skin weights toward the underlying muscle motion, plus an optional skin-sliding relaxation that lets the skin slide over the muscles, resolved against a reference frame. Distinct from the bone/joint/skeleton deform lane. Data-only: attribute names + numeric values only; no file/code surface. The iteration levers are hard-clamped.",
-            params: vec![
-                Param::req("geometry", NodePath, "Skin geometry wired to input 0."),
-                Param::opt("name", Str, "Optional node name."),
-                Param::opt("ref_frame", Int { min: -100000, max: 100000 }, "Reference (rest) frame."),
-                Param::opt("use_mask", Bool, "Mask the deformation by an attribute."),
-                Param::opt("mask_attrib", Str, "Mask attribute name."),
-                Param::opt("muscle_blur", Bool, "Enable the muscle-blur weight-smoothing pass."),
-                Param::opt("muscle_blur_iterations", Int { min: 0, max: 1000 }, "Muscle-blur skin iterations (clamped)."),
-                Param::opt("muscle_blur_mask_attrib", Str, "Muscle-blur mask attribute name."),
-                Param::opt("skin_sliding", Bool, "Enable the skin-sliding relaxation."),
-                Param::opt("skin_sliding_tension", Num { min: 0.0, max: 1.0 }, "Skin-sliding tension."),
-                Param::opt("skin_sliding_lowres", Bool, "Use the low-res skin-sliding solve."),
-                Param::opt("skin_sliding_relax_iterations", Int { min: 0, max: 1000 }, "Skin-sliding relax iterations (clamped)."),
-                Param::opt("skin_sliding_slide_iterations", Int { min: 0, max: 1000 }, "Skin-sliding slide iterations (clamped)."),
             ],
         },
     ]

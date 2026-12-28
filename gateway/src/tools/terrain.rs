@@ -1,10 +1,10 @@
-//! Heightfields: noise, erosion, masks, layers, tiles and the Labs terrain tools.
+//! Heightfields and terrain: noise, erosion, masks, layers, tiles and the Labs terrain tools.
 //!
 //! Python side: `handlers/terrain.py`, `handlers/labs_worldbuild_scatter.py`,
 //! `handlers/labs_gameengine.py`.
 
-use super::super::schema::Kind::*;
-use super::super::schema::{Param, ToolDef};
+use super::schema::Kind::*;
+use super::schema::{Param, ToolDef};
 
 pub(super) fn tools() -> Vec<ToolDef> {
     vec![

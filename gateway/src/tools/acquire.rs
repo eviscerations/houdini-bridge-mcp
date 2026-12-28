@@ -138,22 +138,6 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("other_data", Bool, "Keep other/uncategorized features (default off)."),
             ],
         },
-        ToolDef {
-            name: "osm_buildings",
-            category: "Acquire & import",
-            description: "SideFX Labs OSM Buildings — extrudes 3D building masses from the closed OpenStreetMap footprint polygons on input 0 (an osm_import / osm_filter output carrying the `building` prim attribute). `level_height` sets the per-storey height; `shrink_factor` insets the footprint; `seed` varies randomized storey counts. NOTE: footprints must be at real-world (metre) scale — sub-metre synthetic footprints are area-culled to nothing. Data-only (no file/code surface).",
-            params: vec![
-                Param::req("input", NodePath, "OSM footprints (input 0; osm_import/osm_filter output with the `building` prim attribute)."),
-                Param::opt("level_height", Num { min: 0.1, max: 1000.0 }, "Per-storey height in metres (default 4)."),
-                Param::opt("shrink_factor", Num { min: -100.0, max: 100.0 }, "Footprint inset/shrink (default 0)."),
-                Param::opt("seed", Num { min: -1e9, max: 1e9 }, "Random seed for storey-count variation (default 0)."),
-                Param::opt("boolean_buildings", Bool, "Boolean-merge overlapping building masses."),
-                Param::opt("gen_nodata", Bool, "Also generate placeholder masses where OSM height data is missing."),
-                Param::opt("visualize_buildings", Bool, "Visualize the building classification."),
-                Param::opt("height_min", Num { min: 0.0, max: 1e5 }, "Min randomized building height (metres, default 10)."),
-                Param::opt("height_max", Num { min: 0.0, max: 1e5 }, "Max randomized building height (metres, default 30)."),
-            ],
-        },
 
         // ---- SideFX Labs — Pipeline / IO (READ importers, COOK ops, WIRE-ONLY writers) ----
         ToolDef {

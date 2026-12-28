@@ -11,10 +11,11 @@
 //! dumped from here by `cargo test emit_catalog_json`). It grows by adding `ToolDef`s here; the
 //! protocol layer in `gateway.rs` needs no change.
 //!
-//! Where things are: `schema.rs` holds the types and the checks. Every other file holds one set of
-//! tools and a `tools()` function that returns them; the big sets are folders with one file per
-//! topic. To add a tool, put its `ToolDef` in the file for its topic. A new file needs a `mod` line
-//! and a `tools()` line in the `mod.rs` above it. `CONTRIBUTING.md` has the full steps.
+//! Where things are: the folders and files follow the tool families in `docs/GUIDE.md`. `schema.rs`
+//! holds the types and the checks. Every other file holds one set of tools and a `tools()` function
+//! that returns them; the big families are folders with one file per topic. To add a tool, put its
+//! `ToolDef` in the file for its topic. A new file needs a `mod` line and a `tools()` line in the
+//! `mod.rs` above it. `CONTRIBUTING.md` has the full steps.
 
 mod acquire;
 mod cleanup;
@@ -25,19 +26,21 @@ mod groups_attributes;
 mod image;
 mod instance;
 mod kinefx;
+mod labs;
 mod look;
 mod ml;
 mod model;
 mod muscle;
 mod parameters;
+mod point_cloud;
 mod render;
 mod scene;
 mod schema;
 mod solaris;
 mod solvers;
 mod terrain;
-mod vdb;
 mod vex;
+mod volumes;
 
 #[cfg(test)]
 mod tests;
@@ -62,12 +65,13 @@ pub fn mvp_catalog() -> Vec<ToolDef> {
         terrain::tools(),
         model::tools(),
         cleanup::tools(),
+        point_cloud::tools(),
         instance::tools(),
         export::tools(),
         solvers::tools(),
         ml::tools(),
         groups_attributes::tools(),
-        vdb::tools(),
+        volumes::tools(),
         image::tools(),
         vex::tools(),
         solaris::tools(),
@@ -76,6 +80,7 @@ pub fn mvp_catalog() -> Vec<ToolDef> {
         kinefx::tools(),
         crowd::tools(),
         muscle::tools(),
+        labs::tools(),
         render::tools(),
     ]
     .into_iter()

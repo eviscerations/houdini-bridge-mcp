@@ -1,7 +1,6 @@
 //! Instance & scatter.
 //!
-//! Python side: `handlers/instance.py`, `handlers/labs_worldbuild_scatter.py`,
-//! `handlers/analysis.py`.
+//! Python side: `handlers/instance.py`, `handlers/labs_worldbuild_scatter.py`.
 
 use super::schema::Kind::*;
 use super::schema::{Param, ToolDef};
@@ -169,19 +168,6 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("density", Num { min: 1e-3, max: 1e9 }, "Static-object density (default 1000)."),
                 Param::opt("bounce", Num { min: 0.0, max: 10.0 }, "Restitution/bounce (default 0.5)."),
                 Param::opt("friction", Num { min: 0.0, max: 10.0 }, "Friction (default 1)."),
-            ],
-        },
-
-        // ---- handlers/analysis.py ----
-        ToolDef {
-            name: "tag_radial",
-            category: "Instance & scatter",
-            description: "Select/tag all points inside a sphere (center + radius) by writing i@tag = 1 on them — a spherical region selection for isolating or masking part of a point cloud. center = sphere center [x,y,z]. Server-authored VEX, no code input.",
-            params: vec![
-                Param::req("input", NodePath, "SOP node path of the point cloud."),
-                Param::opt("center", NumVec { len: 3 }, "Sphere center [x,y,z]."),
-                Param::opt("radius", Num { min: 0.000001, max: 1_000_000_000.0 }, "Sphere radius."),
-                Param::opt("name", Str, "Name for the created node."),
             ],
         },
     ]

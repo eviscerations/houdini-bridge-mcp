@@ -1,4 +1,4 @@
-//! SideFX Labs algorithms: fractals, Wang tiles, wave function collapse, connectivity.
+//! Algorithms: fractals, Wang tiles, wave function collapse, connectivity.
 //!
 //! Python side: `handlers/labs_geo_algo.py`.
 

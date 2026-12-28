@@ -1,6 +1,6 @@
-//! SideFX Labs UVs: unwrap, trim textures, texel density, overlaps.
+//! UVs: unwrap, trim textures, texel density, overlaps and checks.
 //!
-//! Python side: `handlers/labs_uv.py`.
+//! Python side: `handlers/labs_uv.py`, `handlers/labs_cv_geo.py`.
 
 use super::super::schema::Kind::*;
 use super::super::schema::{Param, ToolDef};
@@ -186,6 +186,56 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("centerinunit", Bool, "Center the UVs in the unit square (default on)."),
                 Param::opt("preserveudim", Bool, "Keep islands in their source UDIM tile (default on)."),
                 Param::opt("name", Str, "Name for the created node."),
+            ],
+        },
+
+        // ---- handlers/labs_cv_geo.py ----
+        ToolDef {
+            name: "export_uv_wireframe",
+            category: "Model & geometry",
+            description: "SideFX Labs Export UV Wireframe — WIRE-ONLY: renders the input mesh's UV layout (wireframe + island fill) to an image file. `input` (input 0) = a UV'd mesh. Mirrors maps_baker: the graph is BUILT + configured but the Render Button is NEVER pressed (the human fires it). Returns rendered=false. SECURITY: `outputfile` is realpath-confined to the working directory; no code/callback parm is set.",
+            params: vec![
+                Param::req("input", NodePath, "UV'd mesh SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("uvattrib", Str, "UV attribute to render (default uv)."),
+                Param::opt("wirewidth", Num { min: 0.0, max: 1000.0 }, "Wireframe thickness (default 1)."),
+                Param::opt("units", Enum(&["image", "pixels"]), "Thickness units (default pixels)."),
+                Param::opt("wireopacity", Num { min: 0.0, max: 1.0 }, "Wireframe opacity (default 1)."),
+                Param::opt("islandsopacity", Num { min: 0.0, max: 1.0 }, "UV-island fill opacity (default 1)."),
+                Param::opt("usecd", Bool, "Color islands from the Cd attribute."),
+                Param::opt("transparentbg", Bool, "Use a transparent background."),
+                Param::opt("resolution", Int { min: 16, max: 8192 }, "Square output resolution (applied to width and height; default 1024)."),
+                Param::opt("outputfile", FsPath { write: true }, "Output image path (confined to the working directory)."),
+            ],
+        },
+        ToolDef {
+            name: "udim_tile_number",
+            category: "Model & geometry",
+            description: "SideFX Labs UDIM Tile Number — computes the UDIM tile number for each element from its UVs and writes it to an attribute (default `udim_tile`). `input` (input 0) = a UV'd mesh. Data-only.",
+            params: vec![
+                Param::req("input", NodePath, "UV'd mesh SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("uvattrib", Str, "UV attribute to read (default uv)."),
+                Param::opt("udimattrib", Str, "Output attribute name (default udim_tile)."),
+                Param::opt("udimattribclass", Enum(&["primitive", "point", "vertex"]), "Class of the output attribute (default primitive)."),
+                Param::opt("visualize", Bool, "Visualize the UDIM tile numbers."),
+            ],
+        },
+        ToolDef {
+            name: "visualize_uvs",
+            category: "Model & geometry",
+            description: "SideFX Labs Visualize UVs — builds inspection geometry for a mesh's UVs: applies a checker texture-map preview and can draw the UV islands + seams. `input` (input 0) = a UV'd mesh. SECURITY: `texturemap` is an image READ confined to the working directory ONLY when supplied; otherwise the bundled uvgrid preview is used.",
+            params: vec![
+                Param::req("input", NodePath, "UV'd mesh SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("group", Str, "Group to visualize (empty = all)."),
+                Param::opt("uvattribute", Str, "UV attribute to visualize (default uv)."),
+                Param::opt("texturemap", FsPath { write: false }, "Preview texture image (confined to the working directory; omit to use the bundled uvgrid)."),
+                Param::opt("visualizeislands", Bool, "Draw UV islands."),
+                Param::opt("visualizeseams", Bool, "Draw UV seams."),
+                Param::opt("thickness", Num { min: 1e-4, max: 10.0 }, "Seam/island line thickness (default 0.01)."),
+                Param::opt("worldspace", Bool, "View in world space instead of UV space."),
+                Param::opt("blend", Num { min: 0.0, max: 1.0 }, "Preview blend (default 1)."),
             ],
         },
     ]

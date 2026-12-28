@@ -1,6 +1,7 @@
-//! Machine learning and ONNX inference.
+//! Machine learning: ONNX inference, training data and synthetic images for computer vision.
 //!
-//! Python side: `handlers/ml.py`, `handlers/ml_dataprep_w13.py`.
+//! Python side: `handlers/ml.py`, `handlers/labs_cv_geo.py`, `handlers/render_waveD.py`,
+//! `handlers/ml_dataprep_w13.py`.
 
 use super::schema::Kind::*;
 use super::schema::{Param, ToolDef};
@@ -83,6 +84,150 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::req("sha256", Str, "Pinned sha256 hex digest (integrity is required)."),
                 Param::opt("revision", Str, "Git revision/branch/tag (default 'main')."),
                 Param::opt("max_bytes", Int { min: 1, max: 8_000_000_000 }, "Download size cap in bytes."),
+            ],
+        },
+
+        // ---- SideFX Labs: SOP remainder (CV/Integration/Biome/Pipeline-io) ----
+        // ---- SideFX Labs — CV synthetic-data + UV/Mesh/Time geometry utils ----
+        ToolDef {
+            name: "ml_cv_directory_import",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Directory Import — a SOURCE node (0 inputs) that imports asset geometry from a directory matching a filename pattern; the entry point for computer-vision synthetic-data staging. Builds a fresh /obj geo (fails on name collision). Data-only: `dir` is a directory READ confined to the working directory ONLY when supplied; otherwise the bundled SideFX sample-asset default is used.",
+            params: vec![
+                Param::req("name", Str, "Name for the new /obj geometry (must not exist)."),
+                Param::opt("dir", FsPath { write: false }, "Directory to import from (confined to the working directory; omit to use the bundled sample assets)."),
+                Param::opt("filepattern", Str, "Filename glob pattern (default *crag.usd)."),
+                Param::opt("importnum", Int { min: 0, max: 1_000_000 }, "Index of the matching file to import (default 0)."),
+                Param::opt("importall", Bool, "Import all matching files instead of a single index."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_keypoint_metadata",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Keypoint Metadata — assigns keypoint ground-truth metadata (keypoint radius, 3D positions, skeleton connectivity) to the input geo for pose-estimation training data. `input` (input 0) MUST already carry a `kp_name` point attribute naming each keypoint. The per-keypoint / per-connection multiparm lists stay at HDA defaults; the dome-camera LOP/prim path refs are left unset. Data-only (no file surface).",
+            params: vec![
+                Param::req("input", NodePath, "Keypoint-tagged mesh SOP (input 0); needs a `kp_name` point attribute."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("radx", Num { min: 1e-4, max: 10.0 }, "Keypoint radius (default 0.01)."),
+                Param::opt("compgt", Bool, "Compute ground truth (default on)."),
+                Param::opt("kp3d", Bool, "Include keypoint 3D metadata."),
+                Param::opt("hasSkel", Bool, "Include skeleton connectivity (default on)."),
+                Param::opt("assignkp", Bool, "Assign keypoint metadata (default on)."),
+                Param::opt("viscolor", Bool, "Assign point colors (default on)."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_label_metadata",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Label Metadata — tags geometry (or a group) with a category ID/name plus an optional instance ID for segmentation/detection training. `input` (input 0) = the mesh; optional `defs` (input 1) supplies label definitions. `idtype` picks the instance ID from a running index or from a named attribute. Data-only.",
+            params: vec![
+                Param::req("input", NodePath, "Mesh SOP (input 0)."),
+                Param::opt("defs", NodePath, "Optional label-definitions SOP wired to input 1."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("group", Str, "Group to label (empty = all)."),
+                Param::opt("grouptype", Enum(&["guess", "vertices", "edges", "points", "prims"]), "Group element type (default guess)."),
+                Param::opt("categoryid", Int { min: -1_000_000, max: 1_000_000 }, "Category ID (default 0)."),
+                Param::opt("categoryname", Str, "Category name."),
+                Param::opt("enableinstid", Bool, "Enable instance ID (default on)."),
+                Param::opt("idtype", Enum(&["index", "attribute"]), "Instance ID source: running index or a named attribute."),
+                Param::opt("attribute", Str, "Attribute name to read the instance ID from (idtype=attribute)."),
+                Param::opt("instid", Int { min: -1_000_000, max: 1_000_000 }, "Instance ID (index mode, default 0)."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_promote_synth_attribute",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Promote Synth Attribute — promotes a synthetic-data attribute from one geometry class to another (e.g. primitive -> point) with a chosen aggregation method, so labels land on the right elements. `input` (input 0) = the mesh. Data-only.",
+            params: vec![
+                Param::req("input", NodePath, "Mesh SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("attrname", Str, "Attribute to promote."),
+                Param::opt("attrpromote", Bool, "Promote to a point attribute."),
+                Param::opt("inclass", Enum(&["detail", "primitive", "point", "vertex"]), "Original attribute class (default point)."),
+                Param::opt("method", Enum(&["max", "min", "mean", "mode", "median", "sum", "sumsquare", "rms", "first", "last", "array"]), "Aggregation method (default mean)."),
+                Param::opt("delorig", Bool, "Delete the original attribute after promotion."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_rop_annotation_output",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Annotation Output — WIRE-ONLY writer that exports COCO-style JSON annotations (category/instance IDs, bounding data) for the input synthetic frame. `input` (input 0) = the labelled mesh; optional `cam` (input 1) = the camera. Mirrors maps_baker: the graph is BUILT and configured but the Export/Aggregate JSON Buttons are NEVER pressed (the human fires the export). Returns rendered=false. SECURITY: `outputpath` is realpath-confined to the working directory; `filename` is a sanitized bare leaf (no path separators); no code/callback parm is set.",
+            params: vec![
+                Param::req("input", NodePath, "Labelled mesh SOP (input 0)."),
+                Param::opt("cam", NodePath, "Optional camera wired to input 1."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("partitionby", Enum(&["piece", "connectivity"]), "Partition annotations by piece attribute or 3D connectivity (default piece)."),
+                Param::opt("piece_class", Enum(&["primitive", "point"]), "Piece element class (default primitive)."),
+                Param::opt("pieceattr", Str, "Piece attribute (default instance_id)."),
+                Param::opt("group", Str, "Group to annotate (empty = all)."),
+                Param::opt("grouptype", Enum(&["guess", "breakpoints", "edges", "points", "prims"]), "Group element type (default guess)."),
+                Param::opt("removegrp", Bool, "Delete unused groups."),
+                Param::opt("outputpath", FsPath { write: true }, "Output directory for the JSON (confined to the working directory)."),
+                Param::opt("filename", Str, "Output filename leaf (no path separators)."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_texture_mask",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Texture Mask — assigns a texture instance ID and a category ID/name to the input geometry so a rendered texture region becomes a labelled mask in the synthetic dataset. `input` (input 0) = the mesh. Data-only.",
+            params: vec![
+                Param::req("input", NodePath, "Mesh SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("texinstid", Int { min: -1_000_000, max: 1_000_000 }, "Texture instance ID (default 0)."),
+                Param::opt("categoryid", Int { min: -1_000_000, max: 1_000_000 }, "Category ID (default 0)."),
+                Param::opt("categoryname", Str, "Category name."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_vector_data",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Vector Data — computes per-point vector data (e.g. a screen-space motion/direction vector from a source point) for the synthetic frame. `input` (input 0) = the mesh; requires EITHER a `srcept` source-point number OR a `prev` second input (input 1). The dome-camera LOP/prim path refs are left unset. Data-only.",
+            params: vec![
+                Param::req("input", NodePath, "Mesh SOP (input 0)."),
+                Param::opt("prev", NodePath, "Optional second frame/geo SOP wired to input 1."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("srcept", Str, "Source point number/group the vector points from."),
+                Param::opt("visvector", Bool, "Visualize the vector (default on)."),
+                Param::opt("vectorattrprefix", Str, "Prefix for the written vector attribute."),
+            ],
+        },
+        ToolDef {
+            name: "ml_cv_visualize_keypoints",
+            category: "Model & geometry",
+            description: "SideFX Labs ML CV Visualize Keypoints — builds keypoint / skeleton-connectivity guide geometry from keypoint-metadata geo for inspecting synthetic-data labels. `input` (input 0) = geo carrying keypoint metadata (a terminal display node). Data-only.",
+            params: vec![
+                Param::req("input", NodePath, "Keypoint-metadata geo SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("viskp", Bool, "View keypoints (default on)."),
+                Param::opt("visskel", Bool, "View skeleton connectivity (default on)."),
+                Param::opt("jointscale", Num { min: 1e-3, max: 100.0 }, "Keypoint marker scale (default 0.3)."),
+                Param::opt("wirewidth", Num { min: 1e-4, max: 100.0 }, "Skeleton wire width (default 0.05)."),
+                Param::opt("radius", Num { min: 1e-4, max: 100.0 }, "Keypoint wire radius (default 0.15)."),
+            ],
+        },
+
+        // ---- handlers/render_waveD.py ----
+        ToolDef {
+            name: "render_ml_cv_synthetics",
+            category: "Render & output (WIRE-ONLY)",
+            description: "Labs ML-CV Synthetics Karma ROP v1.0 (labs::ml_cv_synthetics_karma_rop::1.0, lop/Solaris) — WIRE-ONLY: builds + wires a Karma synthetic-data renderer (beauty + large AOV set) in /stage; you fire the render. camera/primpath/primpattern are USD scene-graph data; image outputs confined; res/samples/frames clamped; render buttons never pressed.",
+            params: vec![
+                Param::opt("name", Str, "Optional ROP node name."),
+                Param::opt("input", NodePath, "Optional LOP node path wired to input 0."),
+                Param::opt("camera", Str, "Camera prim path (USD data)."),
+                Param::opt("primpath", Str, "Prim path (USD data)."),
+                Param::opt("primpattern", Str, "Prim pattern (USD data)."),
+                Param::opt("outputimage", FsPath { write: true }, "Beauty output image (confined)."),
+                Param::opt("picture_rgb", FsPath { write: true }, "RGB picture output (confined)."),
+                Param::opt("picture_id", FsPath { write: true }, "ID picture output (confined)."),
+                Param::opt("dcmfilename", FsPath { write: true }, "Deep-camera-map output (confined)."),
+                Param::opt("resolutionx", Int { min: 16, max: 8192 }, "Render width [clamp 16..8192]."),
+                Param::opt("resolutiony", Int { min: 16, max: 8192 }, "Render height [clamp 16..8192]."),
+                Param::opt("samplesperpixel", Int { min: 1, max: 256 }, "Pixel samples [clamp 1..256]."),
+                Param::opt("pathtracedsamples", Int { min: 1, max: 256 }, "Path-traced samples [clamp 1..256]."),
+                Param::opt("f1", Num { min: 1.0, max: 1000.0 }, "Start frame [clamp 1..1000]."),
+                Param::opt("f2", Num { min: 1.0, max: 1000.0 }, "End frame [clamp 1..1000, >= f1]."),
+                Param::opt("f3", Num { min: 1.0, max: 1000.0 }, "Frame step [clamp 1..1000]."),
             ],
         },
 

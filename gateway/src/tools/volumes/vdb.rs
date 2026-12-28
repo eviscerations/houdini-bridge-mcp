@@ -1,9 +1,9 @@
-//! VDB & volumes.
+//! VDBs: from polygons and particles, convert, filter, combine and analyse.
 //!
 //! Python side: `handlers/labs_geo_algo.py`, `handlers/labs_gameengine.py`, `handlers/mesh.py`.
 
-use super::schema::Kind::*;
-use super::schema::{Param, ToolDef};
+use super::super::schema::Kind::*;
+use super::super::schema::{Param, ToolDef};
 
 pub(super) fn tools() -> Vec<ToolDef> {
     vec![

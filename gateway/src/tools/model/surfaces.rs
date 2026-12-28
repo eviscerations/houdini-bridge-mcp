@@ -8,9 +8,9 @@ use super::super::schema::{Param, ToolDef};
 pub(super) fn tools() -> Vec<ToolDef> {
     vec![
         // ══════════════════════════════════════════════════════════════════════════════════════════════════
-        // SOP modeling verbs. Their 12 companion deformers are in `deformers.rs`.
-        // 17 modeling verbs. All verified cooking headless vs H21.0.671.
-        // Handlers: houdini_executor/handlers/modeling_verbs_w9.py.
+        // SOP modeling verbs + deformers.
+        // 29 tools (17 modeling verbs, then 12 deformers). All verified cooking headless vs H21.0.671.
+        // Handlers: houdini_executor/handlers/modeling_verbs_w9.py + deformers_w9.py.
         // Category matches existing modeling tools: "Model & geometry".
         // Kinds used: NodePath, Str, Int{min,max}, Num{min,max}, Bool, Enum(&[..]), NumVec{len}.
         // ══════════════════════════════════════════════════════════════════════════════════════════════════

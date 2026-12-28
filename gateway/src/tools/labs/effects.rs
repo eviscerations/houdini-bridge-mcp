@@ -1,6 +1,6 @@
-//! SideFX Labs effects: flow maps, wakes, splatter, smoke, loops and lightning.
+//! Effects: flow maps, wakes, splatter, smoke, loops, retime and lightning.
 //!
-//! Python side: `handlers/labs_fx.py`.
+//! Python side: `handlers/labs_fx.py`, `handlers/labs_cv_geo.py`.
 
 use super::super::schema::Kind::*;
 use super::super::schema::{Param, ToolDef};
@@ -245,6 +245,18 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("noise_height", Num { min: 0.0, max: 100.0 }, "Noise height."),
                 Param::opt("noise_elementsize", Num { min: 1e-3, max: 100.0 }, "Noise element size."),
                 Param::opt("noise_rough", Num { min: 0.0, max: 2.0 }, "Noise roughness."),
+            ],
+        },
+
+        // ---- handlers/labs_cv_geo.py ----
+        ToolDef {
+            name: "simple_retime",
+            category: "Model & geometry",
+            description: "SideFX Labs Simple Retime — retimes an animated input by a global speed multiplier (the per-frame retime Ramp stays at its HDA default). `input` (input 0) = the animated geometry. Data-only (no file surface).",
+            params: vec![
+                Param::req("input", NodePath, "Animated geometry SOP (input 0)."),
+                Param::opt("name", Str, "Name for the node."),
+                Param::opt("speedmultiplier", Num { min: 0.0, max: 1000.0 }, "Playback speed multiplier (default 1)."),
             ],
         },
     ]

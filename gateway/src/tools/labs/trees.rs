@@ -1,12 +1,32 @@
-//! SideFX Labs trees: trunks, branches, leaves, placement and the tree map baker.
+//! Trees: trunks, branches, leaves, placement, the tree map baker and L-systems.
 //!
-//! Python side: `handlers/tree.py`, `handlers/labs_worldbuild_scatter.py`.
+//! Python side: `handlers/model.py`, `handlers/tree.py`, `handlers/labs_worldbuild_scatter.py`.
 
 use super::super::schema::Kind::*;
 use super::super::schema::{Param, ToolDef};
 
 pub(super) fn tools() -> Vec<ToolDef> {
     vec![
+        // ---- handlers/model.py ----
+        ToolDef {
+            name: "lsystem",
+            category: "Model & geometry",
+            description: "Create a fresh /obj geo with an L-system (procedural branching curves or swept tubes — trees, coral, lightning, growth). premise = the axiom; rules = a list of 'A=...' production strings (an INERT turtle grammar, NOT code); generations/angle/step/thickness are typed scalars; output=skel|tube. Fails on name collision. Data-only: the grammar is inert and file-read params are forced off. Emits: CURVES (output=skel) or swept POLYGON tubes (output=tube), in a fresh /obj geo.",
+            params: vec![
+                Param::req("name", Str, "Name for the new /obj geometry (must not exist)."),
+                Param::opt("premise", Str, "The axiom string (e.g. 'F' or 'X')."),
+                Param::opt("rules", Str, "JSON array of 'A=...' production strings (turtle grammar)."),
+                Param::opt("generations", Num { min: 0.0, max: 12.0 }, "Grammar expansion generations — EXPONENTIAL polycount growth (node soft-max 5, default 7); keep low for branching rules."),
+                Param::opt("angle", Num { min: -360.0, max: 360.0 }, "Turn angle (degrees)."),
+                Param::opt("step", Num { min: 0.0001, max: 1_000_000.0 }, "Step/segment size."),
+                Param::opt("thickness", Num { min: 0.00001, max: 1_000_000.0 }, "Tube thickness."),
+                Param::opt("output", Enum(&["skel", "tube"]), "Skeleton curves or swept tubes (default skel)."),
+                Param::opt("rows", Int { min: 2, max: 1000 }, "Tube tessellation rows (output=tube)."),
+                Param::opt("cols", Int { min: 3, max: 1000 }, "Tube tessellation cols (output=tube)."),
+                Param::opt("seed", Int { min: 0, max: 1_000_000_000 }, "Random seed."),
+            ],
+        },
+
         // ---- SideFX Labs Tree Tools (modular chain + one-call + WIRE-ONLY maps bake) ----
         ToolDef {
             name: "tree_trunk_generator",

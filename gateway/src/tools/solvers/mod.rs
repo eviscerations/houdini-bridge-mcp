@@ -4,7 +4,6 @@ mod characters;
 mod common;
 mod constraints;
 mod fluids;
-mod labs_effects;
 mod mpm;
 mod oceans_and_clouds;
 mod particles;
@@ -26,7 +25,6 @@ pub(super) fn tools() -> Vec<ToolDef> {
         constraints::tools(),
         characters::tools(),
         oceans_and_clouds::tools(),
-        labs_effects::tools(),
     ]
     .into_iter()
     .flatten()

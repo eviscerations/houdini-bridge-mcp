@@ -1,4 +1,4 @@
-//! SideFX Labs cutting, slicing, smoothing, refining and extracting.
+//! Cutting, slicing, smoothing, refining and extracting.
 //!
 //! Python side: `handlers/labs_mesh_cut.py`, `handlers/labs_mesh_refine.py`.
 

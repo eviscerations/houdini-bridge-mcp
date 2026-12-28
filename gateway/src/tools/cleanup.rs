@@ -1,7 +1,6 @@
 //! Cleanup & meshing.
 //!
-//! Python side: `handlers/mesh.py`, `handlers/labs_gameengine.py`, `handlers/labs_integration.py`,
-//! `handlers/analysis.py`.
+//! Python side: `handlers/mesh.py`, `handlers/labs_gameengine.py`, `handlers/labs_integration.py`.
 
 use super::schema::Kind::*;
 use super::schema::{Param, ToolDef};
@@ -153,50 +152,6 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("num_smooth_iter", Int { min: 0, max: 100 }, "Field smoothing iterations (default 5)."),
                 Param::opt("traceLines", Bool, "Trace the orientation-field streamlines."),
                 Param::opt("deterministic", Bool, "Deterministic solve for reproducible output (default on)."),
-            ],
-        },
-
-        // ---- analysis ----
-        ToolDef {
-            name: "point_normals",
-            category: "Cleanup & meshing",
-            description: "Estimate a per-point surface normal for a raw point cloud (LIDAR/photogrammetry scan) by plane-fitting each point's neighbourhood (covariance / PCA) — needed before meshing (Poisson/VDB) or wall-vs-floor segmentation, since scans have no normals. radius_m = neighbourhood search radius (metres); maxpts caps neighbours per point (cost). Writes v@N (normal) and f@planar (local flatness 0..1). Server-authored VEX, no code input.",
-            params: vec![
-                Param::req("input", NodePath, "SOP node path of the point cloud."),
-                Param::opt("radius_m", Num { min: 0.0001, max: 1_000_000.0 }, "Neighbourhood search radius in metres."),
-                Param::opt("maxpts", Int { min: 3, max: 256 }, "Max neighbours per point (cost cap)."),
-                Param::opt("name", Str, "Name for the created node."),
-            ],
-        },
-        ToolDef {
-            name: "segment_planar",
-            category: "Cleanup & meshing",
-            description: "Classify/segment point-cloud points as vertical WALL vs horizontal FLOOR/CEILING from their normal v@N (run point_normals first) — building/interior scan structure extraction. kwall/coshoriz are the |N.y| thresholds (near 0 = wall, near 1 = horizontal). Writes i@wall and i@horiz group flags. Server-authored VEX, no code input.",
-            params: vec![
-                Param::req("input", NodePath, "SOP node path with a v@N normal attribute."),
-                Param::opt("kwall", Num { min: 0.0, max: 1.0 }, "|N.y| below this = wall (vertical)."),
-                Param::opt("coshoriz", Num { min: 0.0, max: 1.0 }, "|N.y| above this = horizontal (floor/ceiling)."),
-                Param::opt("name", Str, "Name for the created node."),
-            ],
-        },
-        ToolDef {
-            name: "despeckle",
-            category: "Cleanup & meshing",
-            description: "Denoise a point cloud by deleting isolated outlier/stray points that have fewer than min_nbrs neighbours within radius — removes scanner noise/speckle/flyers before meshing. radius = neighbour search distance; min_nbrs = keep threshold. Server-authored VEX, no code input.",
-            params: vec![
-                Param::req("input", NodePath, "SOP node path of the point cloud."),
-                Param::opt("radius", Num { min: 0.0001, max: 1_000_000.0 }, "Neighbour search radius."),
-                Param::opt("min_nbrs", Int { min: 1, max: 256 }, "Minimum neighbour count to keep a point (below = deleted as noise)."),
-                Param::opt("name", Str, "Name for the created node."),
-            ],
-        },
-        ToolDef {
-            name: "level",
-            category: "Cleanup & meshing",
-            description: "Gravity-align / straighten a tilted point cloud or scan so the ground is flat and horizontal: RANSAC-fit the dominant ground plane, PCA-refine its normal, and rotate the whole cloud so that normal points to +Y (up), via a level xform appended after the input. threshold = RANSAC inlier distance. For drone/LIDAR scans captured at an angle. Returns the fitted ground normal + inlier fraction.",
-            params: vec![
-                Param::req("input", NodePath, "SOP node path of the cloud to level."),
-                Param::opt("threshold", Num { min: 0.0001, max: 1_000_000.0 }, "RANSAC ground-plane inlier distance threshold."),
             ],
         },
     ]

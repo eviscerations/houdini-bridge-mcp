@@ -1,7 +1,7 @@
-//! SideFX Labs shapes and curves, and mesh conversion.
+//! Shapes and curves, mesh conversion and test geometry.
 //!
 //! Python side: `handlers/labs_mesh_create.py`, `handlers/labs_mesh_convert.py`,
-//! `handlers/labs_curve.py`.
+//! `handlers/labs_curve.py`, `handlers/labs_cv_geo.py`.
 
 use super::super::schema::Kind::*;
 use super::super::schema::{Param, ToolDef};
@@ -394,6 +394,36 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("outclass", Enum(&["primitive", "point", "vertex"]), "Color class for the visualization (default primitive)."),
                 Param::opt("includeSourceGeometry", Bool, "Merge the source geometry with the guide."),
                 Param::opt("outputPrimNumberTgl", Bool, "Output a prim-number group."),
+            ],
+        },
+
+        // ---- handlers/labs_cv_geo.py ----
+        ToolDef {
+            name: "testgeometry_luiz",
+            category: "Model & geometry",
+            description: "SideFX Labs Test Geometry (Luiz) — a SOURCE node (0 inputs) that builds a ready-made test/showcase mesh (the 'Luiz' asset) for prototyping. Builds a fresh /obj geo (fails on name collision). Data-only (no file surface).",
+            params: vec![
+                Param::req("name", Str, "Name for the new /obj geometry (must not exist)."),
+                Param::opt("scale", Num { min: 1e-3, max: 1000.0 }, "Uniform scale (default 1)."),
+            ],
+        },
+        ToolDef {
+            name: "testgeometry_paul",
+            category: "Model & geometry",
+            description: "SideFX Labs Test Geometry (Paul) — a SOURCE node (0 inputs) that builds a ready-made test/showcase mesh (the 'Paul' asset) for prototyping. Builds a fresh /obj geo (fails on name collision). Data-only (no file surface).",
+            params: vec![
+                Param::req("name", Str, "Name for the new /obj geometry (must not exist)."),
+                Param::opt("scale", Num { min: 1e-3, max: 1000.0 }, "Uniform scale (default 1)."),
+            ],
+        },
+        ToolDef {
+            name: "houdini_icon",
+            category: "Model & geometry",
+            description: "SideFX Labs Houdini Icon — a SOURCE node (0 inputs) that builds the Houdini logo as mesh geometry, optionally extruded. Builds a fresh /obj geo (fails on name collision). Data-only (no file surface).",
+            params: vec![
+                Param::req("name", Str, "Name for the new /obj geometry (must not exist)."),
+                Param::opt("extrude", Bool, "Extrude the logo into a solid (default on)."),
+                Param::opt("extrudedist", Num { min: 0.0, max: 100.0 }, "Extrusion distance (default 0.2)."),
             ],
         },
     ]

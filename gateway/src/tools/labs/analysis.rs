@@ -1,4 +1,4 @@
-//! SideFX Labs measuring: occlusion, slope, thickness, curvature, validation.
+//! Measuring: occlusion, slope, thickness, curvature, validation.
 //!
 //! Python side: `handlers/labs_analysis.py`.
 
