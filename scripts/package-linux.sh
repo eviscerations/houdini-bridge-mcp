@@ -12,7 +12,6 @@ cp "${CARGO_TARGET_DIR:-gateway/target}/release/houdini-bridge-mcp" "$stage/$nam
 cp scripts/harden-firewall.sh "$stage/$name/scripts/"
 cp -R houdini_package houdini_executor downloader reference data \
       README.md LICENSE COMMERCIAL-LICENSE.md THIRD-PARTY-LICENSES.md "$stage/$name/"
-find "$stage" -name __pycache__ -type d -prune -exec rm -rf {} +
 chmod 755 "$stage/$name/houdini-bridge-mcp" "$stage/$name/scripts/harden-firewall.sh"
-tar -C "$stage" --owner=0 --group=0 -czf "$name.tar.gz" "$name"
+tar -C "$stage" --exclude=__pycache__ --owner=0 --group=0 -czf "$name.tar.gz" "$name"
 echo "$name.tar.gz: $(wc -c < "$name.tar.gz") bytes"

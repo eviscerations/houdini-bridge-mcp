@@ -71,7 +71,7 @@ harden --mode loopback || { cat "$work/out"; fails=$((fails + 1)); }
 closed_to_network
 
 if systemctl cat nftables.service >/dev/null 2>&1; then
-  for action in start restart reload; do
+  for action in start restart reload stop; do
     echo "after the system's nftables service does a $action"
     systemctl "$action" nftables.service
     sleep 1
@@ -103,6 +103,7 @@ echo "after --remove"
 harden --remove || { cat "$work/out"; fails=$((fails + 1)); }
 check "other computer, IPv4" open "$(from_other4)"
 check "executor, network_mode lan" refuses "$(gate lan)"
-check "leftover files" 0 "$(ls -d /etc/houdini-bridge-mcp /etc/systemd/system/houdini-bridge-mcp-* 2>/dev/null | wc -l)"
+check "leftover files" 0 "$(ls -d /etc/houdini-bridge-mcp /etc/systemd/system/houdini-bridge-mcp-* \
+  /etc/systemd/system/nftables.service.d/houdini-bridge-mcp-* 2>/dev/null | wc -l)"
 
 if [ "$fails" = 0 ]; then echo "linux firewall: ALL GREEN"; else echo "linux firewall: $fails FAILED"; exit 1; fi

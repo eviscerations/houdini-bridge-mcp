@@ -55,14 +55,15 @@ allow=houdini-bridge-mcp-allow-lan-$port.service
 table=houdini_bridge_mcp_$port
 conf_dir=/etc/houdini-bridge-mcp
 rules=$conf_dir/firewall-$port.nft
+follow=/etc/systemd/system/nftables.service.d/houdini-bridge-mcp-$port.conf
 
 if [ "$remove" = 1 ]; then
   for unit in "$deny" "$allow"; do
     systemctl disable --now "$unit" >/dev/null 2>&1 || true
     rm -f "/etc/systemd/system/$unit"
   done
-  rm -f "$rules"
-  rmdir "$conf_dir" 2>/dev/null || true
+  rm -f "$rules" "$follow"
+  rmdir "$conf_dir" "${follow%/*}" 2>/dev/null || true
   systemctl daemon-reload
   echo "Removed the firewall rule for port $port. The executor will refuse to arm until you run"
   echo "this script again, or set allow_insecure_bind in arm.json."
@@ -96,8 +97,18 @@ RULES
 chmod 644 "$tmp"
 mv -f "$tmp" "$rules"
 
-# Loaded before the network comes up. Restarting or reloading the system's own nftables service wipes
-# every table, so follow it: PartOf covers a restart, ReloadPropagatedFrom covers a reload.
+# Starting, reloading or stopping the system's own nftables service wipes every table, this one too.
+# These lines make it load this rule again right after, so the service below never claims a rule that is
+# gone.
+mkdir -p "${follow%/*}"
+cat > "$follow" <<FOLLOW
+[Service]
+ExecStartPost=-$nft -f $rules
+ExecReload=-$nft -f $rules
+ExecStopPost=-$nft -f $rules
+FOLLOW
+
+# Loaded before the network comes up.
 cat > "/etc/systemd/system/$unit" <<UNIT
 [Unit]
 Description=Firewall rule for the houdini-bridge-mcp executor port $port ($mode)
@@ -106,8 +117,6 @@ After=local-fs.target nftables.service
 Before=network-pre.target shutdown.target
 Wants=network-pre.target
 Conflicts=shutdown.target
-PartOf=nftables.service
-ReloadPropagatedFrom=nftables.service
 
 [Service]
 Type=oneshot
