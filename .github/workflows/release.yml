@@ -26,3 +26,20 @@ jobs:
         with:
           files: |
             gateway/target/release/houdini-bridge-mcp.exe
+
+  build-linux:
+    name: build + attach Linux archive
+    runs-on: ubuntu-24.04
+    container: rockylinux:8   # the oldest system SideFX lists for Houdini (see ci.yml)
+    steps:
+      - run: dnf install -y -q gcc git
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo build --release
+        working-directory: gateway
+        run: cargo build --release --locked
+      - run: bash scripts/package-linux.sh
+      - name: attach archive to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: houdini-bridge-mcp-linux-x86_64.tar.gz

@@ -46,7 +46,8 @@ pub struct Config {
 }
 
 fn default_prep_python() -> Vec<String> {
-    vec!["python".to_string()]
+    // Most Linux distributions only ship the versioned name.
+    vec![if cfg!(windows) { "python" } else { "python3" }.to_string()]
 }
 
 /// SideFX's default local Houdini help-server base URL (port 48626 is hardcoded in
@@ -87,7 +88,7 @@ impl Config {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&path, toml::to_string_pretty(self)?)?;
+        write_private(&path, &toml::to_string_pretty(self)?)?;
         Ok(())
     }
 
@@ -95,7 +96,9 @@ impl Config {
     /// Defaults are OS-relative (resolved at runtime), NOT developer paths. The GUI lets the
     /// user change the working directory before anything is read or written.
     fn first_run_wizard() -> Result<Self> {
+        // Linux only reports a documents dir when the desktop has set one up, so fall back to home.
         let working_dir = dirs::document_dir()
+            .or_else(dirs::home_dir)
             .context("no OS documents dir")?
             .join("houdini-bridge-mcp");
         Ok(Self {
@@ -174,6 +177,25 @@ impl Config {
 // and read here by BOTH the GUI's gateway and the headless (AI-facing) gateway. The GUI can thus
 // drive the working directory live for every running gateway, with no env change and no restart.
 // ────────────────────────────────────────────────────────────────────────────
+
+/// Write a file that holds the session token. On Windows the per-user profile already keeps other
+/// accounts out; on Linux new files are readable by every account by default, so limit it to the owner.
+pub fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut f = std::fs::OpenOptions::new()
+            .write(true).create(true).truncate(true).mode(0o600).open(path)?;
+        // `mode` only applies to a new file; tighten one that already exists before writing to it.
+        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        f.write_all(text.as_bytes())
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::write(path, text)
+    }
+}
 
 /// Location of `~/.houdini-bridge-mcp/arm.json` — home dir via `dirs`, or `%USERPROFILE%` as a fallback.
 /// Shared by the gateway reader and the GUI writer so both agree on the path.

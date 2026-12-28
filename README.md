@@ -16,8 +16,8 @@ alongside Houdini and your AI client; that's the whole install.
 > **Status:** **v0.1.0 released** — security-hardened, feature-complete. The in-Houdini executor (the
 > typed tool surface), the terrain downloader (global + national coverage), and the Rust driver binary +
 > Houdini package are all shipped — grab the gateway from the [Releases](../../releases) page. **Target:
-> Houdini 21.0.671** (Apprentice works; Houdini 22 exists but is not yet adopted here). Windows-first;
-> other platforms later.
+> Houdini 21.0.671** (Apprentice works; Houdini 22 exists but is not yet adopted here). Windows-first,
+> with a new [Linux build](docs/LINUX.md); macOS later.
 
 ---
 
@@ -203,7 +203,8 @@ small config file the GUI writes — so there are no manual shell snippets and n
    prebuilt `.exe` from Releases. [rustup.rs](https://rustup.rs)
 3. **Python** — only for the optional terrain downloader (`rasterio` for the DEM data-prep step); any
    recent CPython works. Not needed for a first run.
-4. **Windows** — Windows-first; other platforms later.
+4. **Windows** — or Linux, which is new: see [docs/LINUX.md](docs/LINUX.md) for the steps that differ.
+   macOS is not supported yet.
 
 ---
 
