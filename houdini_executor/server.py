@@ -137,6 +137,9 @@ _PATH_VARIABLE = rf"\$(?:{_KNOWN}(?![A-Za-z0-9_]|[^\x00-\x7f])|\{{{_KNOWN}\}})(?
 _FOLDER_VARIABLES = re.compile(_PATH_VARIABLE)
 # `$(CHANNEL)`, `$(X)` and `$(Y)` are filled in by the bakers, not by Houdini, and only in a file name.
 _FILE_NAME_VARIABLES = re.compile(_PATH_VARIABLE + r"|\$\((?:CHANNEL|X|Y)\)")
+# Some nodes read several files from one value, with a space between them (a LOP Reference). A path that is
+# checked as one must stay one, so nothing in it may start a second path.
+_SECOND_PATH = re.compile(r"""[\s"',;|]["']?(?:[\\/]|[A-Za-z]:|~[\\/]|\.\.(?:[\\/]|$))""")
 
 
 def _check_variables(parts):
@@ -190,6 +193,8 @@ def confined_path(path: str) -> str:
     root = base + os.sep
     if resolved != base and not resolved.startswith(root):
         raise PermissionError(f"path outside working directory: {path}")
+    if _SECOND_PATH.search(resolved[len(root):]):
+        raise PermissionError(f"give one path at a time, without quotes: {path}")
     if "$" in resolved:
         if re.search(r"\$(?![\\/]|$)", base):
             raise PermissionError(f"the working directory has a `$` in its name, which Houdini reads as a "

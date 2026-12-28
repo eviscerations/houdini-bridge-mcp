@@ -11,7 +11,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
 import hou  # noqa: E402
 from houdini_executor import server  # noqa: E402
-from houdini_executor.handlers import material, parms, usd_author2  # noqa: E402
+from houdini_executor.handlers import material, parms, render_waveB, usd_author2  # noqa: E402
 
 FAIL = []
 BASE = os.path.realpath(server._effective_working_dir())  # noqa: SLF001
@@ -88,6 +88,33 @@ n.parm("kinds_folder").set(2)
 refused("a multiparm instance", n, "kindcryptoname2", "/../../a")
 accepted("a multiparm instance", n, "kindcryptoname2", "CryptoKind_prop")
 
+# --- a plain string with a button that picks a file ------------------------------------------------------------
+ELSEWHERE = (OUTSIDE, "../a.usd", "..", "x/../../a.usd", "..\\a.usd", "/abs/a.usd", "//server/a.usd", "\\\\server\\a.usd")
+A_USD = os.path.join(BASE, "a.usd")
+for where, type_name, name in ((STAGE, "reference::2.0", "filepath1"), (STAGE, "componentgeometry", "sourceusdref"),
+                               (STAGE, "componentgeometry", "sourceproxyusdref"),
+                               (STAGE, "componentgeometry", "sourcesimproxyusdref"),
+                               (STAGE, "editmaterialproperties", "reffilepath"),
+                               (STAGE, "materialvariation", "string1"),
+                               (hou.node("/obj").createNode("cop2net"), "font", "font")):
+    n = where.createNode(type_name)
+    for fn, key in ((parms.set_parm, "parm"), (material.shader_set_param, "param")):
+        for value in ELSEWHERE:
+            refused(type_name, n, name, value, fn=fn, key=key)
+        accepted(type_name, n, name, A_USD, fn=fn, key=key)
+        accepted(type_name, n, name, "assets/a.usd", os.path.join(BASE, "assets", "a.usd"), fn=fn, key=key)
+        accepted(type_name, n, name, "Lato Bold", fn=fn, key=key)
+n = hou.node("/obj").createNode("topnet").createNode("hqueuescheduler")
+refused("hqueuescheduler", n, "pdg_workingdir", "../a")
+refused("hqueuescheduler", n, "pdg_workingdir", "//server/a")
+
+# --- one value, one path: these nodes split it at the spaces ------------------------------------------------------
+for type_name, name in (("reference::2.0", "filepath1"), ("assetreference", "filepath")):
+    n = STAGE.createNode(type_name)
+    for second in (OUTSIDE, '"%s"' % OUTSIDE, "../a.usd", "/abs/a.usd", "//server/a.usd"):
+        refused("a second path in " + type_name, n, name, "%s %s" % (A_USD, second))
+    accepted("a space in a name in " + type_name, n, name, os.path.join(BASE, "my shots", "a b.usd"))
+
 # --- what is not a file path passes unchanged ------------------------------------------------------------------
 n = GEO.createNode("object_merge")
 accepted("a node path", n, "objpath1", "../box1")
@@ -97,6 +124,7 @@ n = STAGE.createNode("setvariant")
 accepted("a USD pattern", n, "primpattern1", "/World//Trees/* %type:Mesh")
 n = STAGE.createNode("reference::2.0")
 accepted("a USD path", n, "primpath1", "/World/chair")
+accepted("a USD path that is picked from a file", n, "filerefprimpath1", "/World/chair")
 n = hou.node("/out").createNode("hq_sim")
 accepted("a server address", n, "hq_server", "render-farm:5000")
 
@@ -143,6 +171,17 @@ for value in ("/World/../a", "/World\\a"):
 chk("  and leaves no node behind", len(STAGE.children()) == count)
 chk("usd_draw_mode accepts a USD pattern",
     tries(usd_author2.usd_draw_mode, primpattern="/World//Trees/*") is None)
+
+# --- karma_render_products puts the product name into the image name ------------------------------------------------
+count = len(STAGE.children())
+for value in ("x/../../a", "a/b", "a\\b", "..", "C:a", "$HIPNAME"):
+    chk("karma_render_products refuses %r" % value, tries(render_waveB.karma_render_products, product_name=value) is not None)
+chk("  and leaves no node behind", len(STAGE.children()) == count)
+made = hou.node(render_waveB.karma_render_products({"product_name": "beauty"})["node"])
+chk("karma_render_products accepts a plain name", made.parm("primname_0").evalAsString() == "beauty")
+refused("karmarenderproducts", made, "primname_0", "x/../../a")
+refused("karmarenderproducts", made, "primname_0", "a/b")
+accepted("karmarenderproducts", made, "primname_0", "beauty_v2")
 
 print("RESULT: %s" % ("FAIL (%d): %s" % (len(FAIL), "; ".join(FAIL)) if FAIL else "PASS"))
 sys.exit(1 if FAIL else 0)

@@ -120,6 +120,8 @@ _PATH_START = re.compile(r"\s*\$\{?(?:HIP|JOB|HOME|TEMP|HFS|HOUDINI_(?!HQUEUE_SE
 _STRING_REF = re.compile(r"""\bchs(?:raw|op)?\s*\(\s*["']([^"']+)["']\s*\)""")
 _COMPUTED_REF = re.compile(r"""\bchs(?:raw|op)?\s*\(\s*["']([^"']+)["']\s*\+""")
 _DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]|\\\\")
+# The button of a parm that opens a file dialog. `loputils.selectPrimsInParmFromFile` picks a prim instead.
+_FILE_BUTTON = re.compile(r"\b(?:parmutils\.select\w*File\w*|hou\.ui\.selectFile)\s*\(")
 
 
 def _string_type(parm):
@@ -149,6 +151,16 @@ def _holds_path(parm, seen=()):
         if other is not None and _holds_path(other, tuple(seen) + (parm.name(),)):
             return True
     return False
+
+
+def _has_file_picker(parm):
+    """True if the parm has a button that picks a file. Its default says nothing about paths, and it may also
+    take a plain name (a font), so only a value that looks like a path is confined."""
+    try:
+        tags = parm.parmTemplate().tags()
+    except Exception:  # noqa: BLE001
+        return False
+    return "filechooser_mode" in tags or bool(_FILE_BUTTON.search(tags.get("script_action", "")))
 
 
 def _parm_text(parm):
@@ -190,7 +202,7 @@ def _path_piece(parm):
             if key in seen:
                 continue
             seen.add(key)
-            if not _holds_path(dst):
+            if not (_holds_path(dst) or _has_file_picker(dst)):
                 todo.append((dst, dst_split))
             elif dst_split:
                 found = "split"
@@ -218,6 +230,8 @@ def _confine_text_value(parm, value_str):
     dots_only = bool(v) and not v.strip(". ")
     if not dots_only and ".." not in v and not any(c in v for c in "/\\:"):
         return value_str  # a plain name
+    if _has_file_picker(parm):
+        return _confine_file_value(value_str)
     piece = _path_piece(parm)
     if piece == "whole":
         if dots_only:
