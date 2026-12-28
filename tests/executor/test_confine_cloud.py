@@ -7,6 +7,7 @@ uses only os/pathlib. This makes the executor's last-line-of-defense path jail a
 
 Runs on a bare GitHub runner: `python tests/executor/test_confine_cloud.py` (exit 0 = pass).
 The full, hython-only boundary test stays in test_confinement.py."""
+import json
 import os
 import sys
 import types
@@ -90,6 +91,41 @@ try:
         server.confined_path(ok_path) == os.path.realpath(ok_path))
 except Exception as e:  # noqa: BLE001
     chk("still accepts a normal in-dir path (raised %r)" % e, False)
+
+# 6. _dispatch refuses a backtick anywhere in the params BEFORE the handler runs: Houdini would run the
+#    text between backticks as an expression, even in a parm that was set as a literal.
+class _Response:
+    def __init__(self, body, status=200, **_kw):
+        self.body, self.status = body, status
+
+
+class _Request:
+    def __init__(self, params):
+        self._body = json.dumps(params).encode()
+
+    def body(self):
+        return self._body
+
+
+sys.modules["hwebserver"].Response = _Response
+server.run_on_main = lambda fn, params: fn(params)
+seen = []
+server._REGISTRY["_backtick_probe"] = {"fn": lambda p: seen.append(p) or {}, "auth": False}  # noqa: SLF001
+for label, bad in (
+        ("a plain value", {"a": '`pythonexprs("1+1")`'}),
+        ("the middle of a value", {"a": "name_`1+1`_x"}),
+        ("a list", {"a": ["ok", "`1`"]}),
+        ("a nested dict", {"a": [{"b": {"c": "`1`"}}]}),
+        ("a key", {"`1`": 1}),
+        ("a JSON string that a handler decodes later", {"a": r'["\u0060 1 \u0060"]'})):
+    seen.clear()
+    status = server._dispatch("_backtick_probe", _Request(bad)).status  # noqa: SLF001
+    chk("refuses a backtick in " + label, status == 400 and not seen)
+good = {"a": "wood_01 $F4 'quoted' [1,2]", "b": 1.5, "c": [True, None, "x"], "d": {"e": "C:\\work\\out.usd"}}
+seen.clear()
+status = server._dispatch("_backtick_probe", _Request(good)).status  # noqa: SLF001
+chk("passes ordinary params through unchanged", status == 200 and seen == [good])
+del server._REGISTRY["_backtick_probe"]  # noqa: SLF001
 
 print("confined_path cloud test:", "ALL GREEN" if not FAIL else "FAILURES: %s" % FAIL)
 sys.exit(0 if not FAIL else 1)

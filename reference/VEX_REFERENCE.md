@@ -1127,7 +1127,7 @@ VEX in a destruction sim almost always runs in a **Geometry Wrangle inside a SOP
 The canonical conditional break — retire a constraint the frame its load exceeds what it can hold.
 Run over: Primitives (constraint network)
 ```vex
-// Constraint prims carry a solver-measured `force`; snap glue past its strength.
+// Constraint prims carry a solver-measured force; snap glue past its strength.
 float f = f@force;
 float s = f@strength;
 if (s > 0.0 && f > s * chf("safety")) {
@@ -2494,7 +2494,7 @@ Run over: Points
 // quantize continuous noise into flat bands for terraces / cell-shaded looks.
 float n = noise(@P * chf("freq"));
 int   steps = chi("steps");
-f@bands = rint(n * steps) / float(steps);   // snap to nearest of `steps` levels
+f@bands = rint(n * steps) / float(steps);   // snap to nearest of steps levels
 ```
 Multiplying by `steps`, rounding with `rint`, then dividing back collapses the smooth gradient into
 `steps` discrete plateaus — the sedimentary terraces of eroded rock or the posterized banding of a toon
@@ -2658,7 +2658,7 @@ coarser scale.
 Nudge each value toward its neighbour mean by a controllable amount — Laplacian smoothing.
 Run over: Points
 ```vex
-// Laplacian-style relax: nudge each value toward its neighbour mean by `amount`.
+// Laplacian-style relax: nudge each value toward its neighbour mean by amount.
 int h = pcopen(0, "P", @P, chf("radius"), chi("maxpts"));
 float mean = pcfilter(h, "mask");
 f@relax = lerp(f@mask, mean, chf("amount"));
@@ -3416,7 +3416,7 @@ if (len(nb) > 0) {
 Estimate the direction and rate a scalar changes across the surface, without a volume.
 Run over: Points
 ```vex
-// Point: least-squares-ish finite-difference gradient of `heat`.
+// Point: least-squares-ish finite-difference gradient of heat.
 vector g = 0;
 foreach (int p; neighbours(0, @ptnum)) {
     vector d = point(0, "P", p) - @P;
@@ -3432,7 +3432,7 @@ Each neighbour contributes the value difference `dv` projected along the directi
 Bring a value in from a reference input and refit it into a usable range or palette.
 Run over: Points
 ```vex
-// Point: read `temp` from input 1 by point number, fit to 0..1, ramp to a color.
+// Point: read temp from input 1 by point number, fit to 0..1, ramp to a color.
 float src = point(1, "temp", @ptnum);
 f@t01 = fit(src, chf("inlo"), chf("inhi"), 0.0, 1.0);
 @Cd = chramp("grade", f@t01);
@@ -3616,7 +3616,7 @@ Seeding `rand` with `@id` (not `@ptnum`) makes the selection reproducible even a
 Grab the highest N% of elements by some value — e.g. the hottest, fastest, or largest.
 Run over: Detail (once)
 ```vex
-// Detail: sort all values, find the cutoff for the top `frac`, group above it.
+// Detail: sort all values, find the cutoff for the top frac, group above it.
 int n = @numpt;
 float vals[];
 for (int i = 0; i < n; i++) push(vals, float(point(0, "heat", i)));
