@@ -9,6 +9,8 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 ### Added
 - **Linux build** (x86_64), attached to each release as `houdini-bridge-mcp-linux-x86_64.tar.gz`, with
   [docs/LINUX.md](docs/LINUX.md). Not yet tried inside a real Houdini on Linux.
+- **Windows archive**, attached to each release as `houdini-bridge-mcp-windows-x86_64.zip`: the program together
+  with the folders that its install and firewall buttons need. The `.exe` alone does not have them.
 - `scripts/harden-firewall.sh`, the Linux counterpart of `harden-firewall.ps1`. The executor now checks
   for its rule on Linux and refuses to arm without it, as it does on Windows.
 
@@ -23,6 +25,10 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
   path that has a space in it. `karma_render_products` takes a plain name for `product_name`.
 - `batch_export` refuses values with a backtick or a `$`.
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
+
+### Fixed
+- The window showed empty squares instead of the status dots, the arrow in the Armed button and the arrow
+  in the audit log.
 
 ## [0.1.0] — 2026-08-06
 

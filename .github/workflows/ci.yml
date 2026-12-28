@@ -22,6 +22,12 @@ jobs:
           workspaces: gateway
       - run: cargo build --release
       - run: cargo test
+      - run: scripts\package-windows.ps1
+        working-directory: .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: houdini-bridge-mcp-windows-x86_64
+          path: houdini-bridge-mcp-windows-x86_64.zip
     # cargo test gates the security boundary: catalog_never_exposes_rce_tools,
     # catalog_names_are_unique, the confine_path traversal cases, and emit_catalog_json.
 
