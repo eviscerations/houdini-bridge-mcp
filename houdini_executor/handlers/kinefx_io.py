@@ -36,7 +36,7 @@ SECURITY (data-only, the whole differentiator — this is the file-I/O lane):
 
 import os
 import hou
-from houdini_executor.server import clamp, child_after, bridge_input, confined_path, endpoint
+from houdini_executor.server import clamp, child_after, bridge_input, confined_path, safe_name, endpoint
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
@@ -498,7 +498,7 @@ def character_io(params):
     if "file_method" in params:
         _menu_set(n, "filemethod", str(params["file_method"]), _CIO_FILEMETHOD)
     if "base_name" in params:
-        _try_set(n, "basename", str(params["base_name"]))
+        _try_set(n, "basename", safe_name(params["base_name"]))
     if params.get("base_dir"):
         _confine_file(n, "basedir", params["base_dir"])
     if params.get("file"):

@@ -31,7 +31,7 @@ Every other exposed parm is a scalar / toggle / ordered-menu / plain name-or-glo
 """
 
 import hou
-from houdini_executor.server import endpoint, confined_path, clamp, child_after, bridge_input
+from houdini_executor.server import endpoint, confined_path, safe_name, clamp, child_after, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 
 
@@ -83,10 +83,7 @@ def _menu_tok_set(node, parm, token, tokens):
 def _safe_token(v):
     """Sanitize a name / layer / attribute / glob token: reject path separators, parent refs and
     drive letters so a plain token can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("name/token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 def _set_file(node, parm, value):

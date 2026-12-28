@@ -40,7 +40,7 @@ the ZibraVDB plugin+license AND a proprietary .zibravdb asset to cook — cannot
 """
 
 import hou
-from houdini_executor.server import endpoint, confined_path, clamp, child_after, bridge_input
+from houdini_executor.server import endpoint, confined_path, safe_name, clamp, child_after, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 
 
@@ -81,10 +81,7 @@ def _menu_pick(node, parm, value, options):
 def _safe_token(v):
     """Sanitize a name / attribute / container token: reject path separators, parent refs and drive
     letters so a name can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("name token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 # ── menu option tuples (friendly value in stored-index order for _menu_pick; raw tokens for _menu_set)

@@ -15,7 +15,7 @@ except Exception:  # noqa: BLE001 -- governor is optional; fail-soft to a no-op
         return None
 
 import hou
-from houdini_executor.server import endpoint, clamp, child_after, confined_path, resolve_node, bridge_into, bridge_input
+from houdini_executor.server import endpoint, clamp, child_after, confined_path, safe_name, resolve_node, bridge_into, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
@@ -1087,7 +1087,7 @@ def rbd_cache(params):
     if "filetype" in params:
         applied["filetype"] = _menu_set(n, "filetype", str(params["filetype"]), _FC_FILETYPE)
     if "basename" in params:
-        _try_set(n, "basename", str(params["basename"]))
+        _try_set(n, "basename", safe_name(params["basename"]))
     trange_tok = None
     if "trange" in params:
         trange_tok = "normal" if str(params["trange"]) in ("range", "normal") else "off"
@@ -2812,7 +2812,7 @@ def _config_pop_color(node, params, applied):
 def _config_pop_sprite(node, params, applied):
     """popsprite — camera-facing cards. spritemap texture + typed crop/rot/scale/alpha."""
     if params.get("spritemap"):
-        applied["spritemap"] = _try_set(node, "spritemap", str(params["spritemap"]))
+        applied["spritemap"] = _try_set(node, "spritemap", confined_path(params["spritemap"]))
     if "cropmode" in params:
         _try_set(node, "dotexturecrop", 1)
         applied["cropmode"] = _menu_set(node, "cropmode", str(params["cropmode"]), _POPSPRITE_CROP)
@@ -3055,7 +3055,7 @@ def pop_cache(params):
         applied["basedir"] = _try_set(n, "basedir", write_path)
     _try_set(n, "mkpath", True)                      # create dirs at write-time (still not now)
     if "basename" in params:
-        applied["basename"] = _try_set(n, "basename", str(params["basename"]))
+        applied["basename"] = _try_set(n, "basename", safe_name(params["basename"]))
     if "filetype" in params:
         tok = ".vdb" if str(params["filetype"]) in (".vdb", "vdb") else ".bgeo.sc"
         applied["filetype"] = _menu_set(n, "filetype", tok, _FC_FILETYPE)
@@ -4191,7 +4191,7 @@ def pyro_cache(params):
         tok = ".vdb" if str(params["filetype"]) in (".vdb", "vdb") else ".bgeo.sc"
         applied["filetype"] = _menu_set(n, "filetype", tok, _FC_FILETYPE)
     if "basename" in params:
-        _try_set(n, "basename", str(params["basename"]))
+        _try_set(n, "basename", safe_name(params["basename"]))
     # time range
     trange_tok = None
     if "trange" in params:
@@ -4621,7 +4621,7 @@ def flip_cache(params):
     applied["file"] = _try_set(n, "file", out_path)
     _try_set(n, "mkpath", True)                     # create dirs at write-time (still not now)
     if "basename" in params:
-        _try_set(n, "basename", str(params["basename"]))
+        _try_set(n, "basename", safe_name(params["basename"]))
     # time range
     trange_tok = None
     if "trange" in params:
@@ -5816,7 +5816,7 @@ def vellum_cache(params):
         tok = ".vdb" if str(params["filetype"]) in (".vdb", "vdb") else ".bgeo.sc"
         applied["filetype"] = _menu_set(n, "filetype", tok, _FC_FILETYPE)
     if "basename" in params:
-        _try_set(n, "basename", str(params["basename"]))
+        _try_set(n, "basename", safe_name(params["basename"]))
     trange_tok = None
     if "trange" in params:
         trange_tok = "normal" if str(params["trange"]) in ("range", "normal") else "off"

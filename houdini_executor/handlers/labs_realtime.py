@@ -21,7 +21,7 @@ WIRE-ONLY file-writer, mirroring deliver.py `bake_texture` / tree.py `maps_baker
 
 import hou
 from houdini_executor.server import (
-    endpoint, confined_path, clamp, resolve_node, out_context,
+    endpoint, confined_path, safe_name, clamp, resolve_node, out_context,
 )
 from houdini_executor.handlers._parmutil import _try_set
 
@@ -44,10 +44,7 @@ def _menu_tok_set(node, parm, token, tokens):
 def _safe_name_token(v):
     """Sanitize a filename / asset-name token: reject path separators, parent refs and drive letters
     so an asset name can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("asset-name token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 # ── ordered-menu token tuples (native tokens are meaningful strings) ──────────────────────────────

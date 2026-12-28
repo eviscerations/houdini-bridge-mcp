@@ -13,6 +13,8 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
   for its rule on Linux and refuses to arm without it, as it does on Windows.
 
 ### Changed
+- File paths and file names accept only these Houdini variables: `$F`, `$F1` to `$F9`, `$FF`, `$T` and `$OS`, also
+  as `${F4}`, plus `$(CHANNEL)`, `$(X)` and `$(Y)` in a file name. Any other `$` is refused with a clear message.
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
 
 ## [0.1.0] — 2026-08-06

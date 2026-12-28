@@ -215,6 +215,8 @@ def _str_value(param, tool):
     if ("bare" in desc or "leaf" in desc or "must not contain" in desc or "no path" in desc
             or "identifier" in desc or "attribute name" in desc or "attrib name" in desc):
         return "smoke"
+    if "filename glob" in desc:
+        return "*"                                        # a pattern for file names, not a path
     if name == "value":
         return "1"                                        # a settable scalar (set_parm / shader value)
     # A DIRECTORY param -- a relative subfolder under the working dir (e.g. list_working_dir.subdir).
