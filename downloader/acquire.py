@@ -120,16 +120,20 @@ def covered_fraction(tifs, bbox, n=50):
     return float(found.mean())
 
 
-def find_quad_product(quad_dir, product):
+def find_quad_product(quad_dir, product, bbox=None, project="*"):
     """Locate a product GeoTIFF inside an extracted quad delivery ({quad}/{project}/{PRODUCT}/*.tif).
-    Prefers a file whose name ends `_{PRODUCT}.tif`. Returns the path or None."""
+    Prefers a file whose name ends `_{PRODUCT}.tif`. One quad can hold several surveys that each cover
+    a different part of it: with a bbox, returns the one that covers most of it. Returns the path or None."""
     import glob
-    cands = glob.glob(os.path.join(quad_dir, "*", product, "*.tif"))
+    cands = sorted(glob.glob(os.path.join(quad_dir, project, product, "*.tif")))
     cands = [c for c in cands if not c.lower().endswith((".aux.xml", ".ovr", ".xml"))]
     if not cands:
         return None
     exact = [c for c in cands if c.lower().endswith("_%s.tif" % product.lower())]
-    return (exact or cands)[0]
+    cands = exact or cands
+    if bbox is not None and len(cands) > 1:
+        return max(cands, key=lambda c: covered_fraction([c], bbox))
+    return cands[0]
 
 
 def fetch_mt_lidar(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
@@ -142,7 +146,8 @@ def fetch_mt_lidar(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
     dems = []
     for quad in quads:
         qdir = montana_lidar.fetch_quad(quad, dest, on_progress=on_progress)
-        dem = find_quad_product(qdir, "HFDEM") or find_quad_product(qdir, "DTM") or find_quad_product(qdir, "DSM")
+        dem = (find_quad_product(qdir, "HFDEM", bbox) or find_quad_product(qdir, "DTM", bbox)
+               or find_quad_product(qdir, "DSM", bbox))
         if dem:
             dems.append(dem)
         else:
@@ -227,20 +232,21 @@ def run(dest, bbox, source="auto", product="13", mode="flat", res=None, max_side
             src = "copernicus"
         tifs = fetch_tiles(src, bbox, dest, product, max_tiles=max_tiles)
 
-    # A 1 m tile can exist and still be empty at the place asked for (the survey stopped short of it).
+    # A lidar tile can exist and still be empty at the place asked for (the survey stopped short of it).
     # Imported as it is, the empty part becomes flat ground, so say so, and use ~10 m if nothing is there.
     note = None
-    if src == "1m":
+    if src in ("1m", "mt_lidar"):
+        survey = "1 m survey" if src == "1m" else "Montana lidar survey"
         covered = covered_fraction(tifs, bbox)
         if covered < 0.01:
-            note = "The 1 m survey has no data for this area, so this is the ~10 m USGS terrain instead."
+            note = f"The {survey} has no data for this area, so this is the ~10 m USGS terrain instead."
             src = "3dep"
             tifs = fetch_tiles(src, bbox, dest, "13", max_tiles=max_tiles)
         elif covered < 0.99:
-            note = (f"The 1 m survey covers only about {covered:.0%} of this area; the rest will import as "
+            note = (f"The {survey} covers only about {covered:.0%} of this area; the rest will import as "
                     "flat ground. Use scale 'med' (~10 m) for the whole area.")
         if note:
-            print(f"[1m] {note}")
+            print(f"[acquire] {note}")
 
     if mode == "globe":
         from . import prep_ecef
@@ -260,8 +266,8 @@ def run(dest, bbox, source="auto", product="13", mode="flat", res=None, max_side
     if src == "mt_lidar":
         textures = []
         for dem in tifs:
-            quad_dir = os.path.dirname(os.path.dirname(os.path.dirname(dem)))
-            hs = find_quad_product(quad_dir, "Hillshade")
+            project_dir = os.path.dirname(os.path.dirname(dem))  # the hillshade of the same survey
+            hs = find_quad_product(os.path.dirname(project_dir), "Hillshade", project=os.path.basename(project_dir))
             if hs:
                 textures.append(hs)
         result["textures"] = textures

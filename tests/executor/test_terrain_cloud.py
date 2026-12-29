@@ -65,6 +65,30 @@ def write_tif(path, west_filled):
     return path
 
 
+# --- one Montana sheet with two surveys: use the one that covers the place ------------------------------
+def quad_product(quad, project, product, west_filled):
+    folder = os.path.join(quad, project, product)
+    os.makedirs(folder)
+    return write_tif(os.path.join(folder, f"46113g8_{product}.tif"), west_filled)
+
+
+dest = tempfile.mkdtemp(prefix="hmcp_ci_terrain_")
+quad = os.path.join(dest, "46113g8")
+for survey, filled in (("A_EDGE", 0.05), ("B_FULL", 1.0)):
+    quad_product(quad, survey, "HFDEM", filled)
+    quad_product(quad, survey, "Hillshade", filled)
+real_quads, real_quad = montana_lidar.quads_for_bbox, montana_lidar.fetch_quad
+montana_lidar.quads_for_bbox = lambda *bbox: ["46113g8"]
+montana_lidar.fetch_quad = lambda q, dest, on_progress=None: quad
+try:
+    res = acquire.run(dest, (-113.6, 46.4, -113.4, 46.6), source="mt_lidar")
+finally:
+    montana_lidar.quads_for_bbox, montana_lidar.fetch_quad = real_quads, real_quad
+chk("two surveys in a sheet: the one that covers the place", float(np.median(np.load(res["tiles"][0]))) == 500.0
+    and "note" not in res)
+chk("the hillshade comes from the same survey", [t.split(os.sep)[-3] for t in res["textures"]] == ["B_FULL"])
+
+
 def run_with(west_filled, bbox):
     """acquire.run with the network replaced by local tiles; the 10 m tile is always full."""
     dest = tempfile.mkdtemp(prefix="hmcp_ci_terrain_")
