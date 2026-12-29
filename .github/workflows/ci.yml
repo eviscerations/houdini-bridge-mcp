@@ -70,6 +70,10 @@ jobs:
         run: python tests/executor/test_no_raw_vex_sinks.py
       - name: handler construct-smoke — every tool runs against a mock hou (no Houdini)
         run: python tests/executor/test_construct_smoke_cloud.py
+      - name: terrain downloader (its own requirements only, no network, no Houdini)
+        run: |
+          python -m pip install -r downloader/requirements.txt
+          python tests/executor/test_terrain_cloud.py
     # GitHub runners have no Houdini license, so the executor can't import a REAL `hou`. The testing
     # method (docs/_TESTING_METHOD.md) splits into tiers by what a license-free runner can honestly
     # prove. Cloud (this job): vex_validator.py red-team corpus (pure Python); confined_path traversal +
@@ -96,5 +100,7 @@ jobs:
       - run: python tests/executor/test_catalog_parity_cloud.py
       - run: python tests/executor/test_no_raw_vex_sinks.py
       - run: python tests/executor/test_construct_smoke_cloud.py
+      - run: python -m pip install -r downloader/requirements.txt
+      - run: python tests/executor/test_terrain_cloud.py
       # Linux only: does the firewall script really close the port to another computer?
       - run: sudo bash tests/linux/test_firewall.sh

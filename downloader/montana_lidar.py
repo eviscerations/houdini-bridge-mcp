@@ -34,16 +34,13 @@ def quad_for(lat, lon):
 
 
 def quads_for_bbox(min_lon, min_lat, max_lon, max_lat):
-    """Every quad whose 7.5' cell overlaps the bbox (stepped finer than a quad to miss none)."""
-    quads = set()
-    lat = min_lat
-    while lat <= max_lat + 1e-9:
-        lon = min_lon
-        while lon <= max_lon + 1e-9:
-            quads.add(quad_for(lat, lon))
-            lon += 0.0625
-        lat += 0.0625
-    return sorted(quads)
+    """Every quad whose 7.5' cell overlaps the bbox."""
+    def cells(lo, hi):
+        # The eighth-of-a-degree cells between lo and hi, as cell centres (always at least one).
+        first = math.floor(lo * 8)
+        return [(i + 0.5) / 8 for i in range(first, max(first + 1, math.ceil(hi * 8)))]
+
+    return sorted({quad_for(lat, lon) for lat in cells(min_lat, max_lat) for lon in cells(min_lon, max_lon)})
 
 
 def quad_url(quad):

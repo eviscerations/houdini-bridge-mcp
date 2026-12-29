@@ -100,6 +100,29 @@ def fetch_1m_tiles(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
     return paths
 
 
+def covered_fraction(tifs, bbox, n=50):
+    """How much of the bbox (0..1) has real elevation data in these GeoTIFFs, checked on an n x n grid
+    of points. A lidar tile can exist and still be mostly empty where the survey stopped."""
+    import numpy as np
+    import rasterio
+    from rasterio.warp import transform as warp_transform
+
+    steps = (np.arange(n) + 0.5) / n
+    lons, lats = np.meshgrid(bbox[0] + steps * (bbox[2] - bbox[0]), bbox[1] + steps * (bbox[3] - bbox[1]))
+    lons, lats = lons.ravel(), lats.ravel()
+    found = np.zeros(lons.size, dtype=bool)
+    for path in tifs:
+        with rasterio.open(path) as src:
+            xs, ys = warp_transform("EPSG:4326", src.crs, lons, lats)
+            b = src.bounds
+            for i, (x, y) in enumerate(zip(xs, ys)):
+                if found[i] or not (b.left <= x < b.right and b.bottom < y <= b.top):
+                    continue
+                v = float(next(src.sample([(x, y)], indexes=1))[0])
+                found[i] = math.isfinite(v) and v != src.nodata
+    return float(found.mean())
+
+
 def find_quad_product(quad_dir, product):
     """Locate a product GeoTIFF inside an extracted quad delivery ({quad}/{project}/{PRODUCT}/*.tif).
     Prefers a file whose name ends `_{PRODUCT}.tif`. Returns the path or None."""
@@ -207,6 +230,21 @@ def run(dest, bbox, source="auto", product="13", mode="flat", res=None, max_side
             src = "copernicus"
         tifs = fetch_tiles(src, bbox, dest, product, max_tiles=max_tiles)
 
+    # A 1 m tile can exist and still be empty at the place asked for (the survey stopped short of it).
+    # Imported as it is, the empty part becomes flat ground, so say so, and use ~10 m if nothing is there.
+    note = None
+    if src == "1m":
+        covered = covered_fraction(tifs, bbox)
+        if covered < 0.01:
+            note = "The 1 m survey has no data for this area, so this is the ~10 m USGS terrain instead."
+            src = "3dep"
+            tifs = fetch_tiles(src, bbox, dest, "13", max_tiles=max_tiles)
+        elif covered < 0.99:
+            note = (f"The 1 m survey covers only about {covered:.0%} of this area; the rest will import as "
+                    "flat ground. Use scale 'med' (~10 m) for the whole area.")
+        if note:
+            print(f"[1m] {note}")
+
     if mode == "globe":
         from . import prep_ecef
         prep_ecef.run(dest, tifs, max_side=max_side)
@@ -217,6 +255,8 @@ def run(dest, bbox, source="auto", product="13", mode="flat", res=None, max_side
         outs = [os.path.join(dest, os.path.splitext(os.path.basename(t))[0] + ".npy") for t in tifs]
 
     result = {"source": src, "mode": mode, "bbox": list(bbox), "tile_count": len(outs), "tiles": outs}
+    if note:
+        result["note"] = note
 
     # Full-delivery quads carry hillshades (+ other products); surface the hillshade per DEM as a
     # ready texture overlay for high-res renders.
