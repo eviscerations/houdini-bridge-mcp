@@ -69,11 +69,10 @@ def pick_source(bbox, requested):
 
 def fetch_1m_tiles(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
     """Fetch 3DEP 1 m tiles covering the bbox via TNM Access. TNM returns the same 10 km tile from
-    several overlapping projects — dedupe by tile grid key (x{X}y{Y}), prefer the SMALLEST version
-    (fastest download, full 1 m coverage either way), and skip a tile if ANY project's version is
-    already on disk. Refuses if the count exceeds the authorized high-res cap. Returns [] if the
-    bbox has no 1 m coverage (caller may fall back)."""
-    import glob
+    several overlapping projects. Dedupe by tile grid key (x{X}y{Y}) and take the LARGEST version: a
+    survey that only touches the edge of a tile still publishes it, mostly empty, as a small file.
+    Skips a file that is already on disk. Refuses if the count exceeds the authorized high-res cap.
+    Returns [] if the bbox has no 1 m coverage (caller may fall back)."""
     from . import usgs_1m
     items = usgs_1m.query(bbox, max_results=200)
     by_tile = {}
@@ -82,19 +81,17 @@ def fetch_1m_tiles(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
         if not m:
             continue
         key = m.group(1)
-        size = it.get("size") or float("inf")
-        if key not in by_tile or size < (by_tile[key].get("size") or float("inf")):
+        if key not in by_tile or (it.get("size") or 0) > (by_tile[key].get("size") or 0):
             by_tile[key] = it
 
     chosen = list(by_tile.items())  # (key, item)
     _authorize_tile_count(len(chosen), "1m", max_tiles)
 
     paths = []
-    for key, it in chosen:
-        # Any project's version of this tile already on disk? Then use it — don't re-download.
-        existing = glob.glob(os.path.join(dest, f"USGS_1M_*_{key}_*.tif"))
-        if existing:
-            paths.append(existing[0])
+    for _key, it in chosen:
+        existing = os.path.join(dest, it["url"].rsplit("/", 1)[-1])
+        if os.path.exists(existing):  # already have it, don't re-download
+            paths.append(existing)
             continue
         paths.append(usgs_1m.fetch(it, dest, on_progress=on_progress))
     return paths

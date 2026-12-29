@@ -9,7 +9,7 @@ import tempfile
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
-from downloader import acquire, montana_lidar  # noqa: E402
+from downloader import acquire, montana_lidar, usgs_1m  # noqa: E402
 
 FAIL = []
 
@@ -28,6 +28,27 @@ chk("a box inside one sheet needs 1",
     montana_lidar.quads_for_bbox(*acquire.bbox_from_point(46.8125, -113.9375, 500)) == ["46113g8"])
 chk("a box that is exactly one sheet needs 1",
     montana_lidar.quads_for_bbox(-114.0, 46.75, -113.875, 46.875) == ["46113g8"])
+
+
+# --- several surveys publish the same 1 m tile: take the full one, not a nearly empty one --------------
+def item(project, size):
+    return {"url": f"https://example.invalid/USGS_1M_11_x57y533_{project}.tif", "size": size}
+
+
+dest = tempfile.mkdtemp(prefix="hmcp_ci_terrain_")
+open(os.path.join(dest, "USGS_1M_11_x57y533_edge.tif"), "w").close()  # left over from an earlier fetch
+real = usgs_1m.query, usgs_1m.fetch
+usgs_1m.query = lambda bbox, max_results=50: [item("edge", 7), item("full", 287), item("unknown", None)]
+usgs_1m.fetch = lambda it, dest, on_progress=None: os.path.join(dest, it["url"].rsplit("/", 1)[-1])
+try:
+    got = acquire.fetch_1m_tiles((0, 0, 1, 1), dest)
+    chk("takes the full survey, even with the small one already on disk",
+        [os.path.basename(p) for p in got] == ["USGS_1M_11_x57y533_full.tif"])
+    open(got[0], "w").close()
+    usgs_1m.fetch = None  # a second download would now fail
+    chk("does not download the same file twice", acquire.fetch_1m_tiles((0, 0, 1, 1), dest) == got)
+finally:
+    usgs_1m.query, usgs_1m.fetch = real
 
 
 # --- 1 m tiles that are empty where it matters --------------------------------------------------------
