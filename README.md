@@ -2,7 +2,7 @@
 
 **Drive SideFX Houdini from an AI chat — a security-first, data-only control surface where the AI authors *validated* wrangles, never arbitrary code.**
 
-[Website](https://shashin.studio/houdini-bridge/) · [Quickstart](#quickstart) · [How-to](docs/HOWTO.md) · [All 1,467 tools](#available-tools) · [Side by side with other Houdini and Blender MCP servers](https://shashin.studio/houdini-bridge/comparison/) · [日本語](README.ja.md)
+[Website](https://shashin.studio/houdini-bridge/) · [Quickstart](#quickstart) · [How-to](docs/HOWTO.md) · [All 1,467 tools](#available-tools) · [Side by side with other Houdini and Blender MCP servers](https://shashin.studio/houdini-bridge/comparison/) · [日本語](README.ja.md) · [Українська](README.uk.md)
 
 ![A building in Houdini, with its node network and the console showing the bridge armed](docs/images/houdini.jpg)
 
