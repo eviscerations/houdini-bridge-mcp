@@ -69,11 +69,10 @@ def pick_source(bbox, requested):
 
 def fetch_1m_tiles(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
     """Fetch 3DEP 1 m tiles covering the bbox via TNM Access. TNM returns the same 10 km tile from
-    several overlapping projects — dedupe by tile grid key (x{X}y{Y}), prefer the SMALLEST version
-    (fastest download, full 1 m coverage either way), and skip a tile if ANY project's version is
-    already on disk. Refuses if the count exceeds the authorized high-res cap. Returns [] if the
-    bbox has no 1 m coverage (caller may fall back)."""
-    import glob
+    several overlapping projects. Dedupe by tile grid key (x{X}y{Y}) and take the LARGEST version: a
+    survey that only touches the edge of a tile still publishes it, mostly empty, as a small file.
+    Skips a file that is already on disk. Refuses if the count exceeds the authorized high-res cap.
+    Returns [] if the bbox has no 1 m coverage (caller may fall back)."""
     from . import usgs_1m
     items = usgs_1m.query(bbox, max_results=200)
     by_tile = {}
@@ -82,34 +81,59 @@ def fetch_1m_tiles(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
         if not m:
             continue
         key = m.group(1)
-        size = it.get("size") or float("inf")
-        if key not in by_tile or size < (by_tile[key].get("size") or float("inf")):
+        if key not in by_tile or (it.get("size") or 0) > (by_tile[key].get("size") or 0):
             by_tile[key] = it
 
     chosen = list(by_tile.items())  # (key, item)
     _authorize_tile_count(len(chosen), "1m", max_tiles)
 
     paths = []
-    for key, it in chosen:
-        # Any project's version of this tile already on disk? Then use it — don't re-download.
-        existing = glob.glob(os.path.join(dest, f"USGS_1M_*_{key}_*.tif"))
-        if existing:
-            paths.append(existing[0])
+    for _key, it in chosen:
+        existing = os.path.join(dest, it["url"].rsplit("/", 1)[-1])
+        if os.path.exists(existing):  # already have it, don't re-download
+            paths.append(existing)
             continue
         paths.append(usgs_1m.fetch(it, dest, on_progress=on_progress))
     return paths
 
 
-def find_quad_product(quad_dir, product):
+def covered_fraction(tifs, bbox, n=50):
+    """How much of the bbox (0..1) has real elevation data in these GeoTIFFs, checked on an n x n grid
+    of points. A lidar tile can exist and still be mostly empty where the survey stopped."""
+    import numpy as np
+    import rasterio
+    from rasterio.warp import transform as warp_transform
+
+    steps = (np.arange(n) + 0.5) / n
+    lons, lats = np.meshgrid(bbox[0] + steps * (bbox[2] - bbox[0]), bbox[1] + steps * (bbox[3] - bbox[1]))
+    lons, lats = lons.ravel(), lats.ravel()
+    found = np.zeros(lons.size, dtype=bool)
+    for path in tifs:
+        with rasterio.open(path) as src:
+            xs, ys = warp_transform("EPSG:4326", src.crs, lons, lats)
+            b = src.bounds
+            for i, (x, y) in enumerate(zip(xs, ys)):
+                if found[i] or not (b.left <= x < b.right and b.bottom < y <= b.top):
+                    continue
+                v = float(next(src.sample([(x, y)], indexes=1))[0])
+                found[i] = math.isfinite(v) and v != src.nodata
+    return float(found.mean())
+
+
+def find_quad_product(quad_dir, product, bbox=None, project="*"):
     """Locate a product GeoTIFF inside an extracted quad delivery ({quad}/{project}/{PRODUCT}/*.tif).
-    Prefers a file whose name ends `_{PRODUCT}.tif`. Returns the path or None."""
+    Prefers a file whose name ends `_{PRODUCT}.tif`. One quad can hold several surveys that each cover
+    a different part of it: with a bbox, returns the one that covers most of it. Returns the path or None."""
     import glob
-    cands = glob.glob(os.path.join(quad_dir, "*", product, "*.tif"))
+    cands = sorted(glob.glob(os.path.join(quad_dir, project, product, "*.tif")))
     cands = [c for c in cands if not c.lower().endswith((".aux.xml", ".ovr", ".xml"))]
     if not cands:
         return None
     exact = [c for c in cands if c.lower().endswith("_%s.tif" % product.lower())]
-    return (exact or cands)[0]
+    cands = exact or cands
+    if bbox is not None and len(cands) > 1:
+        return max(cands, key=lambda c: covered_fraction([c], bbox))
+    return cands[0]
 
 
 def fetch_mt_lidar(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
@@ -122,7 +146,8 @@ def fetch_mt_lidar(bbox, dest, max_tiles=MAX_HIRES_TILES, on_progress=None):
     dems = []
     for quad in quads:
         qdir = montana_lidar.fetch_quad(quad, dest, on_progress=on_progress)
-        dem = find_quad_product(qdir, "HFDEM") or find_quad_product(qdir, "DTM") or find_quad_product(qdir, "DSM")
+        dem = (find_quad_product(qdir, "HFDEM", bbox) or find_quad_product(qdir, "DTM", bbox)
+               or find_quad_product(qdir, "DSM", bbox))
         if dem:
             dems.append(dem)
         else:
@@ -207,6 +232,22 @@ def run(dest, bbox, source="auto", product="13", mode="flat", res=None, max_side
             src = "copernicus"
         tifs = fetch_tiles(src, bbox, dest, product, max_tiles=max_tiles)
 
+    # A lidar tile can exist and still be empty at the place asked for (the survey stopped short of it).
+    # Imported as it is, the empty part becomes flat ground, so say so, and use ~10 m if nothing is there.
+    note = None
+    if src in ("1m", "mt_lidar"):
+        survey = "1 m survey" if src == "1m" else "Montana lidar survey"
+        covered = covered_fraction(tifs, bbox)
+        if covered < 0.01:
+            note = f"The {survey} has no data for this area, so this is the ~10 m USGS terrain instead."
+            src = "3dep"
+            tifs = fetch_tiles(src, bbox, dest, "13", max_tiles=max_tiles)
+        elif covered < 0.99:
+            note = (f"The {survey} covers only about {covered:.0%} of this area; the rest will import as "
+                    "flat ground. Use scale 'med' (~10 m) for the whole area.")
+        if note:
+            print(f"[acquire] {note}")
+
     if mode == "globe":
         from . import prep_ecef
         prep_ecef.run(dest, tifs, max_side=max_side)
@@ -217,14 +258,16 @@ def run(dest, bbox, source="auto", product="13", mode="flat", res=None, max_side
         outs = [os.path.join(dest, os.path.splitext(os.path.basename(t))[0] + ".npy") for t in tifs]
 
     result = {"source": src, "mode": mode, "bbox": list(bbox), "tile_count": len(outs), "tiles": outs}
+    if note:
+        result["note"] = note
 
     # Full-delivery quads carry hillshades (+ other products); surface the hillshade per DEM as a
     # ready texture overlay for high-res renders.
     if src == "mt_lidar":
         textures = []
         for dem in tifs:
-            quad_dir = os.path.dirname(os.path.dirname(os.path.dirname(dem)))
-            hs = find_quad_product(quad_dir, "Hillshade")
+            project_dir = os.path.dirname(os.path.dirname(dem))  # the hillshade of the same survey
+            hs = find_quad_product(os.path.dirname(project_dir), "Hillshade", project=os.path.basename(project_dir))
             if hs:
                 textures.append(hs)
         result["textures"] = textures

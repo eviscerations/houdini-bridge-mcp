@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: build + attach gateway binary
+    name: build + attach Windows binary and archive
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,11 +21,13 @@ jobs:
       - name: cargo build --release
         working-directory: gateway
         run: cargo build --release
-      - name: attach binary to the release
+      - run: scripts\package-windows.ps1
+      - name: attach binary and archive to the release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             gateway/target/release/houdini-bridge-mcp.exe
+            houdini-bridge-mcp-windows-x86_64.zip
 
   build-linux:
     name: build + attach Linux archive

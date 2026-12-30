@@ -28,7 +28,7 @@ plugin-install button and pre/post-render code parms).
 """
 
 import hou
-from houdini_executor.server import endpoint, confined_path, clamp, out_context
+from houdini_executor.server import endpoint, confined_path, safe_name, clamp, out_context
 from houdini_executor.handlers._parmutil import _try_set
 
 
@@ -60,10 +60,7 @@ def _menu_set(node, parm, token, tokens):
 def _safe_token(v):
     """Sanitize a name/suffix token (map suffix / CSV column suffix): reject path separators, parent
     refs and drive letters so a token can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("name token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 # ── ordered-menu token tuples (native tokens; set via _menu_set by token string) ─────────────────

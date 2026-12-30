@@ -1,6 +1,7 @@
 # ── Rust gateway build artifacts ──────────────────────────────────────────────
 /gateway/target/
 /houdini-bridge-mcp-linux-*.tar.gz
+/houdini-bridge-mcp-windows-*.zip
 **/target/
 *.pdb
 

@@ -35,10 +35,10 @@ project the AI is allowed to touch — pick it in Step 3.
 
 Three steps to a working setup (full detail in Steps 1–7 below):
 
-1. **Get the gateway** (the one program that connects your AI to Houdini) — either **download** the
-   prebuilt `houdini-bridge-mcp.exe` from Releases (no coding), or **build** it from source
-   (`cd gateway && cargo build --release`, needs the Rust toolchain). It's a single file with no runtime
-   dependencies.
+1. **Get the gateway** (the one program that connects your AI to Houdini) — either **download**
+   `houdini-bridge-mcp-windows-x86_64.zip` from Releases and unpack it (no coding), or **build** it from source
+   (`cd gateway && cargo build --release`, needs the Rust toolchain). Keep the unpacked files together:
+   the program uses the folders beside it.
 2. **Install & arm** — run the gateway, which opens a small GUI window. In it: click **Install Houdini
    package** (wires Houdini to auto-connect), set your **working directory** and click **Apply** (the one
    folder the AI may read and write), and toggle **Auto-arm** on. Then launch Houdini — the status pill
@@ -200,7 +200,7 @@ small config file the GUI writes — so there are no manual shell snippets and n
 
 1. **Houdini 21.0.671** — Apprentice works (the free edition; no license purchase needed to try this).
 2. **A Rust toolchain** (stable) — only if you **build** the gateway yourself; skip it if you download the
-   prebuilt `.exe` from Releases. [rustup.rs](https://rustup.rs)
+   prebuilt archive from Releases. [rustup.rs](https://rustup.rs)
 3. **Python** — only for the optional terrain downloader (`rasterio` for the DEM data-prep step); any
    recent CPython works. Not needed for a first run.
 4. **Windows** — or Linux, which is new: see [docs/LINUX.md](docs/LINUX.md) for the steps that differ.
@@ -210,16 +210,20 @@ small config file the GUI writes — so there are no manual shell snippets and n
 
 ## Step 1 — Get the gateway
 
-**Prefer no coding?** Download the prebuilt `houdini-bridge-mcp.exe` from Releases and skip straight to
-Step 2 — it is the same single binary the build produces. **Want to build from source instead** (or there's
-no prebuilt binary for your setup yet)? Run:
+**Prefer no coding?** Download `houdini-bridge-mcp-windows-x86_64.zip` from [Releases](../../releases).
+Right-click it, choose **Extract All**, and pick a folder where it can stay. Open the unpacked folder,
+start `houdini-bridge-mcp.exe` there, and go on to Step 2. Keep the files together: the install button and
+the firewall button use the folders beside the program, so the `.exe` alone is not enough.
+
+**Want to build from source instead** (or there's no prebuilt archive for your setup yet)? Get the whole
+repository, then run:
 
 ```
 cd gateway
 cargo build --release
 ```
 
-Either way you end up with one file — the gateway is both the GUI and the headless MCP server. Which mode
+Either way there is one program — the gateway is both the GUI and the headless MCP server. Which mode
 it runs in is selected at launch by one environment variable, `HMCP_GW_HEADLESS` — unset opens the GUI
 window, `1` runs the headless stdio server. (You won't normally set this by hand: double-clicking the file
 opens the GUI, and the config block in Step 6 sets the headless flag for your AI client.)
@@ -334,7 +338,9 @@ shared config file, so the env block only needs the headless flag. Set `command`
 }
 ```
 
-> Use **double backslashes** in all Windows paths.
+> Use **double backslashes** in all Windows paths. The path above is for a build from source. If you
+> downloaded the archive, use the folder you unpacked, for example
+> `C:\\Tools\\houdini-bridge-mcp-windows-x86_64\\houdini-bridge-mcp.exe`.
 
 Fully quit and reopen the client. In a new chat the `houdini-bridge-mcp` tools appear.
 
