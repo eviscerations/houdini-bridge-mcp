@@ -15,6 +15,7 @@ compose the primitives. `assign_material` / `assign_usd_material` are UNTOUCHED 
 import hou
 from houdini_executor.server import endpoint, resolve_node, clamp, confined_path, stage_context
 from houdini_executor.handlers._parmutil import _try_set
+from houdini_executor.handlers.parms import _coerce, _is_code_parm, _set_literal
 
 
 
@@ -157,10 +158,17 @@ def shader_set_param(params):
     'inlow', 'outhigh'), `value` = a number, an [r,g,b]/[x,y,z] list, or a string. When the node's
     signature != default, the typed value lives in a suffixed variant (e.g. valuel_color3) — the server
     routes to the right variant from the node's signature + the value's arity, so the caller always uses
-    the plain base name. File params (file/filex/filey/filez) are read-confined."""
+    the plain base name. File params (file/filex/filey/filez) are read-confined, and the rules of set_parm
+    apply to every other param: no code-carrying param, no expression, no path out of the working dir."""
     n = resolve_node(params["node"])
     parm = str(params["param"])
     val = params["value"]
+    target = n.parm(parm)
+    if target is not None:
+        is_code, reason = _is_code_parm(target)
+        if is_code:
+            raise ValueError("REFUSED: '%s' on %s is a code-carrying parm and cannot be set (%s)"
+                             % (parm, n.path(), reason))
     # Over MCP `value` arrives as a string (the one Kind that fits number|list|string). Coerce a
     # JSON-looking string to its real type ('[1,0,0]' -> list, '2.5' -> float); a plain string like a
     # geomprop/attribute name or a file path stays a string (json.loads fails -> kept).
@@ -175,8 +183,10 @@ def shader_set_param(params):
     sig = _node_signature(n)
 
     if parm in _FILE_PARMS:
-        ok = _try_set(n, parm, confined_path(str(val)))
-        return {"node": n.path(), "param": parm, "set": ok, "confined": True}
+        path = confined_path(str(val))
+        if target is not None:
+            _set_literal(target, path)
+        return {"node": n.path(), "param": parm, "set": target is not None, "confined": True}
 
     if isinstance(val, (list, tuple)):
         vals = tuple(float(x) for x in val)
@@ -202,9 +212,14 @@ def shader_set_param(params):
         raise ValueError("could not set tuple param '%s' on %s (tried %s)" % (parm, n.type().name(), cand))
 
     if isinstance(val, str):
-        ok = _try_set(n, parm, val)
-        if not ok:
+        if target is None:
             raise ValueError("param '%s' not found on %s" % (parm, n.type().name()))
+        literal = _coerce(target, val)
+        try:
+            _set_literal(target, literal)
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError("param '%s' on %s could not be set to %r: %s"
+                             % (parm, n.path(), literal, str(exc)[:120]))
         return {"node": n.path(), "param": parm, "set": True}
 
     fv = float(val)

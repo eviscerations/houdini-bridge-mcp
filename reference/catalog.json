@@ -36531,10 +36531,11 @@
           "required": false
         },
         {
-          "desc": "sprite: texture map path.",
-          "kind": "Str",
+          "desc": "sprite: texture map file (confined).",
+          "kind": "FsPath",
           "name": "spritemap",
-          "required": false
+          "required": false,
+          "write": false
         },
         {
           "choices": [

@@ -21,7 +21,7 @@ SECURITY (data-only):
 """
 
 import hou
-from houdini_executor.server import endpoint, confined_path, clamp, child_after, bridge_input
+from houdini_executor.server import endpoint, confined_path, safe_name, clamp, child_after, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
@@ -62,10 +62,7 @@ def _geo_stats(n):
 
 def _safe_leaf(v):
     """Sanitize a filename leaf token so it can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("filename must be a bare leaf (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 # ── ordered-menu token tuples (position == the HDA's stored index) ────────────────────────────────
@@ -96,7 +93,7 @@ def ml_cv_directory_import(params):
     if params.get("dir"):
         _try_set(n, "dir", confined_path(params["dir"]))
     if "filepattern" in params:
-        _try_set(n, "filepattern", str(params["filepattern"]))
+        _try_set(n, "filepattern", _safe_leaf(params["filepattern"]))
     if "importnum" in params:
         _try_set(n, "importnum", int(clamp(int(params["importnum"]), 0, 1_000_000)))
     if "importall" in params:

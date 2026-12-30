@@ -39,7 +39,7 @@ None of these 7 node types is wrapped elsewhere — the existing bakers wrap dif
 """
 
 import hou
-from houdini_executor.server import (endpoint, confined_path, clamp, child_after,
+from houdini_executor.server import (endpoint, confined_path, safe_name, clamp, child_after,
                                      out_context, stage_context)
 from houdini_executor.handlers._parmutil import _try_set
 
@@ -70,10 +70,7 @@ def _menu_set(node, parm, token):
 def _safe_token(v):
     """Sanitize a name/leaf token (map name / compression): reject path separators, parent refs and
     drive letters so a name token can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("name token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 def _out_node(ntype, name=None):

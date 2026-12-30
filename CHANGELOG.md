@@ -13,6 +13,15 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
   for its rule on Linux and refuses to arm without it, as it does on Windows.
 
 ### Changed
+- File paths and file names accept only these Houdini variables: `$F`, `$F1` to `$F9`, `$FF`, `$T` and `$OS`, also
+  as `${F4}`, plus `$(CHANNEL)`, `$(X)` and `$(Y)` in a file name. Any other `$` is refused with a clear message.
+- `set_parm` and `shader_set_param` share one set of rules. A setting that a node builds a file path from, such as
+  a File Cache's `cachename`, takes a plain name. The value goes into the setting you name, never into one that it
+  is linked to.
+- A path input takes one path. A setting with a file button takes a plain name or a path in the working
+  directory. One that takes several files, such as `filepath1` on a LOP Reference, needs double quotes around a
+  path that has a space in it. `karma_render_products` takes a plain name for `product_name`.
+- `batch_export` refuses values with a backtick or a `$`.
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
 
 ## [0.1.0] — 2026-08-06

@@ -34,6 +34,7 @@ from houdini_executor.server import (
 )
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
+from houdini_executor.handlers.parms import reject_folder_step
 
 
 # ── shared helpers (probe-safe: never invent a parm) — copied verbatim from usd_author.py ──────────
@@ -644,6 +645,8 @@ def usd_draw_mode(params):
     extents, cardgeometry (cross|box|fromTexture), setextents, applydrawmode (+setapplydrawmode),
     setdrawmode, drawmodecolor=[r,g,b] (+setdrawmodecolor), setkind, fixkindhierarchy, setcardgeometry.
     Generator; `input` (opt) = Input Stage."""
+    # The node names its card textures after the pattern.
+    reject_folder_step("primpattern", str(params.get("primpattern") or ""))
     n = _stage_node("drawmode", params.get("name"), params.get("input"))
     if params.get("primpattern"):
         _try_set(n, "primpattern", str(params["primpattern"]))

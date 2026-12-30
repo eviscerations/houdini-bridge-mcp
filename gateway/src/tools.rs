@@ -361,6 +361,60 @@ fn validate_value(p: &Param, v: &Value, working_dir: &Path) -> Result<Value> {
     })
 }
 
+/// Refuse any `$` in a path part that is not an allowed variable. Houdini fills in `$` variables
+/// itself, so a path may only use the ones whose value is known: the frame ($F, $F4, $FF),
+/// the time ($T) and the node name ($OS), bare or in braces; and in a file name the bakers' own
+/// $(CHANNEL), $(X) and $(Y). The executor has the same rule (`_check_variables` in server.py): keep the
+/// two the same.
+fn check_variables(part: &str, is_file_name: bool) -> Result<()> {
+    let is_variable = |name: &str| match name.as_bytes() {
+        b"F" | b"FF" | b"T" | b"OS" => true,
+        [b'F', digit] => (b'1'..=b'9').contains(digit),
+        _ => false,
+    };
+    // `rest` becomes the part without its allowed variables. `None` = a `$` that is not allowed.
+    let rest = (|| {
+        let mut pieces = part.split('$');
+        let mut rest = pieces.next()?.to_string();
+        for piece in pieces {
+            if rest.ends_with('\\') {
+                return None; // Houdini drops a backslash in front of a `$`
+            }
+            if let Some(tail) = ["(CHANNEL)", "(X)", "(Y)"].iter().find_map(|t| piece.strip_prefix(t)) {
+                if !is_file_name {
+                    return None;
+                }
+                rest.push_str(tail);
+                continue;
+            }
+            // Braces end a variable. Without them it ends at the first character that is no letter, digit
+            // or `_`. A `:` after it starts a modifier.
+            let (name, tail) = match piece.strip_prefix('{') {
+                Some(braced) => braced.split_once('}')?,
+                None => piece.split_at(
+                    piece
+                        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii()))
+                        .unwrap_or(piece.len()),
+                ),
+            };
+            if !is_variable(name) || tail.starts_with(':') {
+                return None;
+            }
+            rest.push_str(tail);
+        }
+        Some(rest)
+    })();
+    // What is left must still be a name.
+    let is_dots = |rest: &str| rest.matches('.').count() > 1 && rest.trim_matches(['.', ' ']).is_empty();
+    if rest.map_or(true, |rest| part.contains('$') && is_dots(&rest)) {
+        bail!(
+            "path uses a `$` that is not allowed here: {part} (allowed: $F, $F1 to $F9, $FF, $T, $OS, also as \
+             ${{F4}}; and $(CHANNEL), $(X), $(Y) in a file name)"
+        );
+    }
+    Ok(())
+}
+
 /// `realpath`-confine a caller-supplied path to the working directory (defense-in-depth over the
 /// executor's own `confined_path`). Resolves the longest existing ancestor with `canonicalize`
 /// (following symlinks, collapsing `..`) then re-checks it is under the canonical root — closing
@@ -420,6 +474,17 @@ pub(crate) fn confine_path(working_dir: &Path, raw: &str, write: bool) -> Result
 
     if !resolved.starts_with(&root) {
         bail!("path '{raw}' escapes the working directory");
+    }
+    if resolved.to_string_lossy().contains('$') {
+        let shown = root.to_string_lossy();
+        if shown.split('$').skip(1).any(|after| !after.is_empty() && !after.starts_with(std::path::is_separator)) {
+            bail!("the working directory has a `$` in its name, which Houdini reads as a variable; choose a folder without one: {shown}");
+        }
+        let below = resolved.strip_prefix(&root)?;
+        let last = below.components().count().saturating_sub(1);
+        for (i, part) in below.components().enumerate() {
+            check_variables(&part.as_os_str().to_string_lossy(), i == last)?;
+        }
     }
     if !write && resolved.metadata().is_err() {
         bail!("path '{raw}' does not exist under the working directory");
@@ -7794,7 +7859,7 @@ pub fn mvp_catalog() -> Vec<ToolDef> {
                 Param::opt("alphatype", Enum(&["constant", "ramp"]), "color/sprite: Alpha mode."),
                 Param::opt("alpha", Num { min: 0.0, max: 1.0 }, "color/sprite: Alpha value."),
                 // op=sprite (popsprite)
-                Param::opt("spritemap", Str, "sprite: texture map path."),
+                Param::opt("spritemap", FsPath { write: false }, "sprite: texture map file (confined)."),
                 Param::opt("cropmode", Enum(&["offset", "spritesheet"]), "sprite: texture crop mode."),
                 Param::opt("textureindex", Int { min: 0, max: 1_000_000 }, "sprite: texture/sheet index."),
                 Param::opt("spriterot", Num { min: -1_000_000.0, max: 1_000_000.0 }, "sprite: rotation (deg)."),
@@ -27750,6 +27815,48 @@ mod tests {
         ] {
             assert!(confine_path(&root, bad, true).is_err(), "must reject traversal '{bad}'");
         }
+    }
+
+    // ---- Houdini variables in a path. The same lists are in tests/executor/test_confine_cloud.py. ----
+    #[test]
+    fn confine_allows_known_variables() {
+        let root = tmp_root();
+        for good in [
+            "cache/smoke.$F4.vdb", "cache/smoke_${F4}_v1.vdb", "${OS}2.obj", "$F.obj", "$FF.obj",
+            "$T.obj", "${T}.obj", "$OS.obj", "$OS/$OS.$F4.exr", "${OS}/a.$F.b", "$F4$OS.obj", "bake/$(CHANNEL).png", "bake/tile_$(X)_$(Y).$F.png",
+            "bake/map_<UDIM>.png",
+        ] {
+            assert!(confine_path(&root, good, true).is_ok(), "must allow '{good}'");
+        }
+    }
+
+    #[test]
+    fn confine_rejects_other_variables() {
+        let root = tmp_root();
+        for bad in [
+            "$HIP/a.obj", "$JOB/a.obj", "$NAME/a.obj", "a_$SF.obj", "a_$ST.obj", "a_$N.obj", "$F0.obj", "$F10.obj",
+            "$F4X.obj", "$f.obj", "$OS_a.obj", "$F4\u{e9}.obj", "${F.obj", "${}.obj", "${ F }.obj", "${NAME}.obj",
+            "${F4X}.obj", "$$F.obj", "$.obj", "a$", "$(CHANNEL)/a.png", "$(NAME).png", "$(${F}X).png", "$F4../a.obj",
+            ".$F4./a.obj", ".${OS}./a.obj",
+        ] {
+            assert!(confine_path(&root, bad, true).is_err(), "must reject '{bad}'");
+        }
+        for bad in ["$F4:e", "${F4:e}", "${F4}:e", "a\\$F4"] {
+            assert!(check_variables(bad, true).is_err(), "must reject '{bad}'");
+        }
+    }
+
+    #[test]
+    fn confine_working_directory_with_dollar() {
+        let root = tmp_root();
+        let named = root.join("shots$ZZ");
+        fs::create_dir_all(&named).unwrap();
+        let err = confine_path(&named, "a.obj", true).unwrap_err().to_string();
+        assert!(err.contains("working directory has a `$`"), "{err}");
+        // A `$` at the end of a name, as in a hidden share, stays a plain character.
+        let share = root.join("shots$");
+        fs::create_dir_all(&share).unwrap();
+        assert!(confine_path(&share, "a.$F4.obj", true).is_ok());
     }
 
     // ---- typed validation (V6 clamps, unknown-key rejection, enums, required) ----

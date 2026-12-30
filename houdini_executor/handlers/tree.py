@@ -14,7 +14,7 @@ clamped, and it is WIRE-ONLY (never cooked/rendered; returns rendered=False).
 """
 
 import hou
-from houdini_executor.server import endpoint, confined_path, clamp, child_after, bridge_input
+from houdini_executor.server import endpoint, confined_path, safe_name, clamp, child_after, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
@@ -54,10 +54,7 @@ _BAKE_FRAMEMODE = ("current", "range")                # maps_baker framemode: id
 def _safe_map_token(v):
     """Sanitize a maps_baker map-name / channel token (e.g. `$(CHANNEL)`): reject path separators,
     parent refs and drive letters so a map name can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("map-name token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 # ── 1. tree_trunk_generator (generator; in0 base geo/pts opt, in1 curve opt) ──────────────────────
