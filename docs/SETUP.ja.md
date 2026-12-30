@@ -14,7 +14,7 @@ MCP client ──stdio──▶ houdini-bridge-mcp.exe (gateway) ──loopback:
 
 - **Houdini 21.0.671**。
 - **Rustツールチェーン**（stable） — ゲートウェイのビルドに必要です。
-- **Python** — オプションのタイルダウンローダーにのみ必要です。最近のCPythonであれば動作します。唯一の依存関係（`numpy`）は`downloader/requirements.txt`に宣言されています（`pip install -r downloader/requirements.txt`）。中核となるゲートウェイとHoudini内エグゼキューターには、Pythonパッケージは不要です。
+- **Python** — オプションのタイルダウンローダーにのみ必要です。最近のCPythonであれば動作します。依存関係は`numpy`と`rasterio`の2つで、`downloader/requirements.txt`に宣言されています（`pip install -r downloader/requirements.txt`）。中核となるゲートウェイとHoudini内エグゼキューターには、Pythonパッケージは不要です。
 
 ## 2. ゲートウェイのビルド
 

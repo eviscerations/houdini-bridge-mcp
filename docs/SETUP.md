@@ -16,8 +16,8 @@ GUI; Houdini auto-arms on launch. No manual shell snippets, no port-collision da
 
 - **Houdini 21.0.671**.
 - **Rust toolchain** (stable) — to build the gateway.
-- **Python** — only for the optional tile downloader; any recent CPython works. Its one dependency
-  (`numpy`) is declared in `downloader/requirements.txt` (`pip install -r downloader/requirements.txt`).
+- **Python** — only for the optional tile downloader; any recent CPython works. Its two dependencies
+  (`numpy` and `rasterio`) are declared in `downloader/requirements.txt` (`pip install -r downloader/requirements.txt`).
   The core gateway + in-Houdini executor need no Python packages.
 
 ## 2. Build the gateway
