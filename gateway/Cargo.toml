@@ -1,6 +1,6 @@
 [package]
 name = "houdini-bridge-mcp"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "AI-driven geospatial scene construction in Houdini, over MCP — security-first, data-only."
 license = "PolyForm-Noncommercial-1.0.0"

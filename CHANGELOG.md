@@ -4,7 +4,7 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] — 2026-12-30
 
 ### Added
 - **Linux build** (x86_64), attached to each release as `houdini-bridge-mcp-linux-x86_64.tar.gz`, with
@@ -26,10 +26,16 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
   path that has a space in it. `karma_render_products` takes a plain name for `product_name`.
 - `batch_export` refuses values with a backtick or a `$`.
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
+- Text with a backtick is refused in every tool, as `set_parm` already did.
 
 ### Fixed
 - The window showed empty squares instead of the status dots, the arrow in the Armed button and the arrow
   in the audit log.
+- `acquire_terrain` stopped with an error after a clean setup, because `rasterio` was missing from
+  `downloader/requirements.txt`.
+- `acquire_terrain` could pick a nearly empty 1 m tile, miss Montana lidar sheets next to the first one, take the
+  wrong survey from a sheet, or return empty ground as a success. It now takes the data that covers the area. If
+  the 1 m data is empty there, it gets the 10 m terrain and says so. If only part is covered, it says how much.
 
 ## [0.1.0] — 2026-08-06
 
