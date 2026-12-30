@@ -2,7 +2,7 @@
 
 **AIチャットからSideFX Houdiniを操作 — セキュリティ最優先のデータ専用コントロールサーフェスであり、AIが書くのは*検証済み*ラングルのみで、任意コードは一切書けません。**
 
-[ウェブサイト](https://shashin.studio/ja/houdini-bridge/) · [Quickstart](#quickstart) · [使い方](docs/HOWTO.ja.md) · [全1,467ツール](#利用可能なツール) · [他のHoudini・Blender向けMCPサーバーとの比較](https://shashin.studio/ja/houdini-bridge/comparison/) · [English](README.md)
+[ウェブサイト](https://shashin.studio/ja/houdini-bridge/) · [Quickstart](#quickstart) · [使い方](docs/HOWTO.ja.md) · [全1,467ツール](#利用可能なツール) · [他のHoudini・Blender向けMCPサーバーとの比較](https://shashin.studio/ja/houdini-bridge/comparison/) · [English](README.md) · [Українська](README.uk.md)
 
 ![Houdiniで開いた建物。ノードネットワークと、ブリッジがアーム済みであることを示すコンソールが見える](docs/images/houdini.jpg)
 
