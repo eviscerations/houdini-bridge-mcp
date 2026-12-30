@@ -20,6 +20,7 @@ parent).
 """
 from __future__ import annotations
 import argparse
+import html
 import json
 import subprocess
 import sys
@@ -196,7 +197,10 @@ def gen_readme_tables(data: dict) -> str:
         group = buckets[cat]
         if not group:
             continue
-        out.append(f"### {cat}")
+        # Folded so the README stays short. markdown="1" makes GitHub Pages (kramdown)
+        # render the table inside; github.com ignores it.
+        out.append('<details markdown="1">')
+        out.append(f"<summary><b>{html.escape(cat)}</b> ({len(group)})</summary>")
         out.append("")
         out.append("| Tool | What it does | Key params |")
         out.append("|---|---|---|")
@@ -213,6 +217,8 @@ def gen_readme_tables(data: dict) -> str:
             else:
                 key = "—"
             out.append(f"| `{t['name']}` | {md_escape_pipe(desc)} | {md_escape_pipe(key)} |")
+        out.append("")
+        out.append("</details>")
         out.append("")
     out.append(END)
     return "\n".join(out)
