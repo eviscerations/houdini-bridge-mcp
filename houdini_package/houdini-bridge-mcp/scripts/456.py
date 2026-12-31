@@ -61,8 +61,7 @@ def _arm_once():
             sys.path.insert(0, executor_root)
 
         from houdini_executor.server import auto_arm
-        auto_arm()
-        print("%s executor armed." % PREFIX)
+        auto_arm()  # prints whether it armed, and why not if it did not
     except Exception as exc:
         print("%s arm failed: %r" % (PREFIX, exc))
 

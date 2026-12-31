@@ -4,7 +4,7 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.1] — 2026-12-30
+## [0.1.1] — 2026-12-31
 
 ### Added
 - **Linux build** (x86_64), attached to each release as `houdini-bridge-mcp-linux-x86_64.tar.gz`, with
@@ -13,6 +13,7 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
   with the folders that its install and firewall buttons need. The `.exe` alone does not have them.
 - `scripts/harden-firewall.sh`, the Linux counterpart of `harden-firewall.ps1`. The executor now checks
   for its rule on Linux and refuses to arm without it, as it does on Windows.
+- README and SECURITY in Ukrainian.
 
 ### Changed
 - File paths and file names in tool inputs accept only these Houdini variables: `$F`, `$F1` to `$F9`, `$FF`, `$T`
@@ -29,6 +30,7 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 - Text with a backtick is refused in every tool, as `set_parm` already did.
 
 ### Fixed
+- Houdini's console said `executor armed.` even when arming had been refused. It now shows only the real state.
 - The window showed empty squares instead of the status dots, the arrow in the Armed button and the arrow
   in the audit log.
 - `acquire_terrain` stopped with an error after a clean setup, because `rasterio` was missing from
