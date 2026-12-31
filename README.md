@@ -1,5 +1,7 @@
 # houdini-bridge-mcp
 
+[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml)
+
 **Drive SideFX Houdini from an AI chat — a security-first, data-only control surface where the AI authors *validated* wrangles, never arbitrary code.**
 
 [Website](https://shashin.studio/houdini-bridge/) · [Quickstart](#quickstart) · [How-to](docs/HOWTO.md) · [All 1,467 tools](#available-tools) · [Side by side with other Houdini and Blender MCP servers](https://shashin.studio/houdini-bridge/comparison/) · [日本語](README.ja.md) · [Українська](README.uk.md)
