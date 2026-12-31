@@ -12,6 +12,7 @@ mod config;
 mod executor;
 mod gateway;
 mod gui;
+mod labels;
 mod native;
 mod tools;
 

@@ -221,7 +221,7 @@ fn tools_list(index: &HashMap<&str, &ToolDef>) -> Value {
 /// each of these is PACED — a brief sleep so successive destructive calls can't fire back-to-back.
 /// (All four are confirmed present in `tools::mvp_catalog`.) Non-destructive tools are never delayed,
 /// so batch-building / reads stay fast. This is a safety pacer, NOT a security gate: it never rejects.
-const THROTTLED_TOOLS: &[&str] = &["delete_node", "clear_scene", "save_scene", "delete_keyframes"];
+pub(crate) const THROTTLED_TOOLS: &[&str] = &["delete_node", "clear_scene", "save_scene", "delete_keyframes"];
 
 /// Pure helper: how long (if at all) `call_one` must sleep before dispatching `name`, given the
 /// throttle interval, the last destructive-action timestamp, and `now`. Returns `None` when the

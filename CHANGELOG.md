@@ -6,6 +6,10 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 
 ## [Unreleased]
 
+### Added
+- Every tool now tells the client whether it only reads, can delete or overwrite something, or goes out to the
+  network (MCP tool annotations). A client can run the read-only tools freely and ask before the others.
+
 ### Fixed
 - `snapshot` and `capture_ui` no longer open an MPlay window each time. If one stayed open after Houdini was closed,
   the next Houdini session never answered the bridge. Snapshots are also faster now.

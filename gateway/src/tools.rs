@@ -165,7 +165,8 @@ impl ToolDef {
         json!({
             "name": self.name,
             "description": self.description,
-            "inputSchema": self.input_schema()
+            "inputSchema": self.input_schema(),
+            "annotations": crate::labels::annotations(self.name)
         })
     }
 
