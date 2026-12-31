@@ -480,6 +480,9 @@ def snapshot(params):
             fb.useResolution(True)
             fb.resolution((int(params["resx"]), int(params["resy"])))
         fb.output(tmp)
+        # The picture goes to the file only. An MPlay window opened here outlives Houdini and keeps the
+        # bridge's port, so the next Houdini session would never get a call.
+        fb.outputToMPlay(False)
         sv.flipbook(vp, fb)
         res_used = None
         mode = "flipbook"
@@ -699,6 +702,7 @@ def capture_ui(params):
             fb.useResolution(True)
             fb.resolution((int(params["resx"]), int(params["resy"])))
         fb.output(gl_png)
+        fb.outputToMPlay(False)  # file only, see snapshot
         sv.flipbook(vp, fb)
         if not os.path.isfile(gl_png):
             raise ValueError("viewport GL capture produced no file")

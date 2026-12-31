@@ -4,6 +4,12 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `snapshot` and `capture_ui` no longer open an MPlay window each time. If one stayed open after Houdini was closed,
+  the next Houdini session never answered the bridge. Snapshots are also faster now.
+
 ## [0.1.1] — 2026-12-31
 
 ### Added
