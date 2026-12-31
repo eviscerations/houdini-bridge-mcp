@@ -218,10 +218,10 @@ fn launcher_visuals() -> egui::Visuals {
     v.override_text_color = Some(TEXT);
     v.hyperlink_color = ORANGE;
     v.selection.bg_fill = ORANGE.linear_multiply(0.4);
-    v.selection.stroke = egui::Stroke::new(1.0, ORANGE);
+    v.selection.stroke = egui::Stroke::new(1.0_f32, ORANGE);
     v.widgets.inactive.bg_fill = PANEL;
     v.widgets.inactive.weak_bg_fill = PANEL;
-    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, ORANGE);
+    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, ORANGE);
     v.widgets.active.bg_fill = Color32::from_rgb(48, 48, 48);
     v
 }
@@ -1021,7 +1021,7 @@ fn boxed_field(ui: &mut egui::Ui, text: &str, min_width: f32) {
     egui::Frame::none()
         .fill(SUNKEN)
         .rounding(egui::Rounding::same(4.0))
-        .stroke(egui::Stroke::new(1.0, BORDER))
+        .stroke(egui::Stroke::new(1.0_f32, BORDER))
         .inner_margin(egui::Margin::symmetric(8.0, 5.0))
         .show(ui, |ui| {
             ui.set_min_width(min_width);
