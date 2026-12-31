@@ -2,9 +2,15 @@
 
 Needs only what downloader/requirements.txt installs, so it also proves that list is complete.
 Run: `python tests/executor/test_terrain_cloud.py` (exit 0 = pass)."""
+import importlib.util
 import os
 import sys
 import tempfile
+
+if importlib.util.find_spec("hou") and not importlib.util.find_spec("rasterio"):
+    print("terrain downloader test SKIPPED under hython: it needs rasterio, which Houdini does not include. "
+          "The downloader runs in its own Python; CI runs this test there.")
+    sys.exit(0)
 
 import numpy as np
 
