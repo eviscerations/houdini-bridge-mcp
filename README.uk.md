@@ -1,5 +1,7 @@
 # houdini-bridge-mcp
 
+[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml)
+
 **Керуйте SideFX Houdini з чату зі ШІ — поверхня керування, де безпека на першому місці й передаються лише дані: ШІ пише *перевірені* wrangle і ніколи довільний код.**
 
 [Вебсайт](https://shashin.studio/uk/houdini-bridge/) · [Швидкий старт](#швидкий-старт) · [Як користуватися](docs/HOWTO.md) (англійською) · [Усі 1467 інструментів](README.md#available-tools) (англійською) · [Порівняння з іншими MCP-серверами для Houdini і Blender](https://shashin.studio/uk/houdini-bridge/comparison/) · [English](README.md) · [日本語](README.ja.md)
