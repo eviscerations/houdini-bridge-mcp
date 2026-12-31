@@ -1,6 +1,6 @@
 # houdini-bridge-mcp
 
-[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml) [![houdini-bridge-mcp on Glama](https://glama.ai/mcp/servers/eviscerations/houdini-bridge-mcp/badges/score.svg)](https://glama.ai/mcp/servers/eviscerations/houdini-bridge-mcp)
 
 **AIチャットからSideFX Houdiniを操作 — セキュリティ最優先のデータ専用コントロールサーフェスであり、AIが書くのは*検証済み*ラングルのみで、任意コードは一切書けません。**
 

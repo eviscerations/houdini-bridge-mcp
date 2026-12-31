@@ -1,6 +1,6 @@
 # houdini-bridge-mcp
 
-[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml) [![houdini-bridge-mcp on Glama](https://glama.ai/mcp/servers/eviscerations/houdini-bridge-mcp/badges/score.svg)](https://glama.ai/mcp/servers/eviscerations/houdini-bridge-mcp)
 
 **Drive SideFX Houdini from an AI chat — a security-first, data-only control surface where the AI authors *validated* wrangles, never arbitrary code.**
 
