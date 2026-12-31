@@ -1,6 +1,6 @@
 # houdini-bridge-mcp
 
-[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml) [![houdini-bridge-mcp on Glama](https://glama.ai/mcp/servers/eviscerations/houdini-bridge-mcp/badges/score.svg)](https://glama.ai/mcp/servers/eviscerations/houdini-bridge-mcp)
+[![CI](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eviscerations/houdini-bridge-mcp/actions/workflows/ci.yml)
 
 **Керуйте SideFX Houdini з чату зі ШІ — поверхня керування, де безпека на першому місці й передаються лише дані: ШІ пише *перевірені* wrangle і ніколи довільний код.**
 
