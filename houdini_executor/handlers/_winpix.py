@@ -52,3 +52,31 @@ def window_pixels(mw):
         return pix
     except Exception:  # noqa: BLE001 — a failed call only means the Qt grab is used instead
         return None
+
+
+def draw_menus(mw, pix):
+    """Draw the menus that are open over the Houdini window `mw` into its picture `pix`, in place. A menu is
+    a small window of its own, so the picture of `mw` does not have it. Only Houdini's own frameless windows
+    that belong to `mw` count (a menu, its submenu, a tooltip): never a dialog or a file chooser.
+    Returns how many were drawn."""
+    drawn = 0
+    try:
+        import shiboken6  # noqa: PLC0415
+        from PySide6 import QtCore, QtGui, QtWidgets  # noqa: PLC0415 — Houdini's own Qt
+        origin, paint = mw.mapToGlobal(mw.rect().topLeft()), None
+        for win in QtWidgets.QApplication.topLevelWidgets():
+            if not shiboken6.isValid(win):       # Qt still lists a window that Houdini has already deleted
+                continue
+            owner = win.parentWidget().window() if win.parentWidget() else None
+            while owner is not None and owner is not mw and owner.windowFlags() & QtCore.Qt.FramelessWindowHint:
+                owner = owner.parentWidget().window() if owner.parentWidget() else None   # submenu -> its menu
+            if owner is not mw or not win.isVisible() or not win.windowFlags() & QtCore.Qt.FramelessWindowHint:
+                continue
+            paint = paint or QtGui.QPainter(pix)
+            paint.drawPixmap(win.geometry().topLeft() - origin, window_pixels(win) or win.grab())
+            drawn += 1
+        if paint is not None:
+            paint.end()
+    except Exception:  # noqa: BLE001 — the picture without the menu is still right
+        pass
+    return drawn

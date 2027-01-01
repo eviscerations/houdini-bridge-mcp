@@ -21781,7 +21781,7 @@
     },
     {
       "category": "Deliver & export",
-      "description": "Screenshot / see / read the LIVE Houdini interface, ISOLATED to a single pane on request. LEAK-SAFE by construction: captures Houdini's OWN rendered content only — NEVER a screen grab — so another window sitting in front of Houdini (the normal case while an agent drives) can't bleed into the image. panel='viewport' renders Houdini's own GL 3D viewport (occlusion-immune, the real scene) — frame it first (frame_selected / home_view) or pass frame_view=true; panel='network'/'parameters'/'spreadsheet'/'window' give the Houdini window's own content, cropped to that pane (outside Windows the GL regions can be blank in THESE — use panel='viewport' for the 3D). Inlined so the agent SEES it. This is the CHEAP, inline inspection path — prefer it for iterative build-then-look verification; snapshot fires a heavier OpenGL ROP / flipbook export, so reserve that for a final beauty/verify render. Unlike snapshot (a clean GL render), this reads the real interface (node wires, parameter fields, attribute values). AUTO-FITS the ~1 MB inline cap: resx/resy/max_dimension downscale + auto PNG→JPEG shrink, so a smaller image is returned instead of an error. Returns {path, panel, requested, width, height, res, format, bytes, downscaled}; `panel` echoes what was ACTUALLY captured (reads 'window' if the requested pane was not open).",
+      "description": "Screenshot / see / read the LIVE Houdini interface, ISOLATED to a single pane on request. LEAK-SAFE by construction: captures Houdini's OWN rendered content only — NEVER a screen grab — so another window sitting in front of Houdini (the normal case while an agent drives) can't bleed into the image. panel='viewport' renders Houdini's own GL 3D viewport (occlusion-immune, the real scene) — frame it first (frame_selected / home_view) or pass frame_view=true; panel='network'/'parameters'/'spreadsheet'/'window' give the Houdini window's own content, cropped to that pane (outside Windows the GL regions can be blank in THESE — use panel='viewport' for the 3D). Inlined so the agent SEES it. This is the CHEAP, inline inspection path — prefer it for iterative build-then-look verification; snapshot fires a heavier OpenGL ROP / flipbook export, so reserve that for a final beauty/verify render. Unlike snapshot (a clean GL render), this reads the real interface (node wires, parameter fields, attribute values). AUTO-FITS the ~1 MB inline cap: resx/resy/max_dimension downscale + auto PNG→JPEG shrink, so a smaller image is returned instead of an error. Returns {path, panel, requested, width, height, res, format, bytes, downscaled}; `panel` echoes what was ACTUALLY captured (reads 'window' if the requested pane was not open or sits behind another tab; `note` then says which tab to bring forward). A menu a person has open is in the picture too.",
       "name": "capture_ui",
       "params": [
         {
@@ -21792,7 +21792,7 @@
             "parameters",
             "spreadsheet"
           ],
-          "desc": "Which single pane to isolate: 'network' (node graph), 'viewport' (3D scene view — Houdini's own GL buffer), 'parameters' (parameter editor), 'spreadsheet' (geometry spreadsheet / attribute values), or 'window' (whole Houdini window, default). A pane not currently open falls back to the whole window (reported back in `panel`).",
+          "desc": "Which single pane to isolate: 'network' (node graph), 'viewport' (3D scene view — Houdini's own GL buffer), 'parameters' (parameter editor), 'spreadsheet' (geometry spreadsheet / attribute values), or 'window' (whole Houdini window, default). A pane not in front falls back to the whole window (reported back in `panel`).",
           "kind": "Enum",
           "name": "panel",
           "required": false
@@ -21825,6 +21825,12 @@
           "max": 16384,
           "min": 400,
           "name": "max_dimension",
+          "required": false
+        },
+        {
+          "desc": "Name of an open floating panel (pane_tab op=float returns it): picture that window instead of the main one, whole (panel='window') or cropped to one of its panes.",
+          "kind": "Str",
+          "name": "floating_panel",
           "required": false
         }
       ]

@@ -1804,7 +1804,7 @@ curl.exe http://127.0.0.1:8765/health -H "X-HMCP-Token: <your-token>"
 | `batch_export` | `input`ジオメトリをパーティションに分割し、パーティションごとに制限されたファイルを1つ書き込みます — TDから繰り返し寄せられる要望の第1位（「これをgroup/name/attributeで分割して各ピースをエクスポートして」）。split_by=name（デフォルト）は`name`プリミティブアトリビュートの異なる値ごとに1ファイルを書き込みます。split_by=groupはprimitive/pointグループごとに1ファイルを書き込みます。split_by=attributeは`attribute`で指定したpoint/primアトリビュートの異なる値ごとに1ファイルを書き込みます。 | `input` (+7 optional) |
 | `export_pointcloud` | ポイントクラウド / ジオメトリを作業ディレクトリ内のPLYにエクスポートします — import_pointcloud/las_import経由で取り込んだクラウドの出口。 | `input`, `output` (+2 optional) |
 | `export_alembic` | SOPをAlembic .abcにエクスポートします（/outの`alembic` ROP。書き込みを実行します） — アニメーション / デフォームするジオメトリをMaya/Nuke/Blender/UEに渡すための標準的な交換形式。frames=[start,end]は単一の.abcにアニメーション付きキャッシュを書き込みます。静的フレームの場合は省略します。format ogawa（モダン、より高速、より小さい — 推奨）\| hdf5（レガシー）\| default。 | `input`, `output` (+3 optional) |
-| `capture_ui` | 稼働中のHoudiniインターフェースをスクリーンショット / 閲覧 / 読み取ります。要求に応じて単一のペインに限定します。 | 5 optional |
+| `capture_ui` | 稼働中のHoudiniインターフェースをスクリーンショット / 閲覧 / 読み取ります。要求に応じて単一のペインに限定します。 | 6 optional |
 | `snapshot` | 3Dの結果を閲覧/スクリーンショットします — ビューポート/カメラの単一のOpenGL PNGをツール結果にインラインで返します（image->3D検証のためのエージェントの目）。 | 6 optional |
 | `niagara` | SideFX Labs Niagara — 入ってくるパーティクル/ポイント（`input`、input 0）をUnrealのNiagaraシステム向けにパッケージするワイヤー接続のみ（構築はするが実行はユーザーが行う）のエクスポーターSOP。 | `input` (+8 optional) |
 | `pcg_export` | SideFX Labs PCG Export — 入ってくるインスタンスポイント（`input`、input 0）をUnrealのPCGフレームワーク向けにパッケージするワイヤー接続のみ（構築はするが実行はユーザーが行う）のエクスポーターSOP。 | `input` (+7 optional) |
