@@ -276,7 +276,7 @@ fn catalog_never_exposes_rce_tools() {
 }
 
 /// Semantic companion to the name-based ban above: the ONLY param Kind that may carry code text is
-/// `Kind::VexSnippet` (executor-validated, allowlist-first, loop-free, no I/O). No tool may ship a
+/// `Kind::VexSnippet` (executor-validated, allowlist-first, always halts, no I/O). No tool may ship a
 /// bare non-VexSnippet param whose name implies code (code/snippet/vex/expr/…), and every VexSnippet
 /// must declare a known validation profile. This keeps "no arbitrary code execution" a build-enforced
 /// invariant, not a naming convention: any code-carrying param is provably the validated Kind.

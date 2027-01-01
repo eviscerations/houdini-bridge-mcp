@@ -255,7 +255,7 @@ def _place_in_dopnet(dop_target, node_type, wname, wire_to=None):
 @endpoint("set_attrib_expr")
 def set_attrib_expr(params):
     """Create a wrangle carrying a VALIDATED safe-VEX attribute snippet. The ONLY code-text lane in the
-    tool, and it is executor-validated (loop-free, call-allowlisted, no I/O) BEFORE the snippet is ever
+    tool, and it is executor-validated (always halts, call-allowlisted, no I/O) BEFORE the snippet is ever
     written. Default-OFF (arm.json ``allow_attrib_expr``). See module docstring for the full contract."""
     # ── (1) opt-in / default-OFF gate — refuse before touching anything (fail-closed) ──
     if not _allow_attrib_expr():

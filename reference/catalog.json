@@ -54330,7 +54330,7 @@
     },
     {
       "category": "VEX (validated safe-VEX)",
-      "description": "Run a safe VEX snippet on geometry attributes via a wrangle carrying a VALIDATED safe-VEX attribute snippet — the ONLY code-text lane in the bridge. The snippet is validated against a SAFE SUBSET (loop-free, call-allowlisted, no file / node / host / network reach); the EXECUTOR validates it allowlist-first BEFORE it is ever set on the wrangle, and arbitrary code is REJECTED — a human-in-the-loop guarantee, not a bypassable pre-check. DEFAULT-OFF (executor-enforced): requires allow_attrib_expr in arm.json. wrangle_type picks either a SOP wrangle (attribute / point / volume / KineFX-rig / deformation) or a DOP-native wrangle (popwrangle / gasfieldwrangle / geometrywrangle) — the SAME validated snippet, different node context. For a SOP type, dop_target instead places an attribwrangle inside a sopsolver for per-frame constraint work (RBD breaking); for a DOP type, dop_target is the dopnet the wrangle is created in. Powerful but bounded, not arbitrary code.",
+      "description": "Run a safe VEX snippet on geometry attributes via a wrangle carrying a VALIDATED safe-VEX attribute snippet — the ONLY code-text lane in the bridge. The snippet is validated against a SAFE SUBSET (always halts, call-allowlisted, no file / node / host / network reach; bounded `for` / `foreach` loops need allow_attrib_loops in arm.json, `while` / `do` are never accepted); the EXECUTOR validates it allowlist-first BEFORE it is ever set on the wrangle, and arbitrary code is REJECTED — a human-in-the-loop guarantee, not a bypassable pre-check. DEFAULT-OFF (executor-enforced): requires allow_attrib_expr in arm.json. wrangle_type picks either a SOP wrangle (attribute / point / volume / KineFX-rig / deformation) or a DOP-native wrangle (popwrangle / gasfieldwrangle / geometrywrangle) — the SAME validated snippet, different node context. For a SOP type, dop_target instead places an attribwrangle inside a sopsolver for per-frame constraint work (RBD breaking); for a DOP type, dop_target is the dopnet the wrangle is created in. Powerful but bounded, not arbitrary code.",
       "name": "set_attrib_expr",
       "params": [
         {
@@ -54394,7 +54394,7 @@
           "required": true
         },
         {
-          "desc": "The safe-VEX attribute snippet. Executor-validated (allowlist-first, loop-free, no I/O) before it is set.",
+          "desc": "The safe-VEX attribute snippet. Executor-validated (allowlist-first, always halts, no I/O) before it is set.",
           "kind": "VexSnippet",
           "name": "code",
           "profile": "attrib_v1",
