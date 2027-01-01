@@ -1,4 +1,4 @@
-use super::schema::{confine_path, validate_value, Kind, Param, ToolDef};
+use super::schema::{check_variables, confine_path, validate_value, Kind, Param, ToolDef};
 use super::mvp_catalog;
 use serde_json::{json, Value};
 use std::fs;
@@ -129,6 +129,48 @@ fn confine_rejects_parent_dir_traversal_in_tail() {
     ] {
         assert!(confine_path(&root, bad, true).is_err(), "must reject traversal '{bad}'");
     }
+}
+
+// ---- Houdini variables in a path. The same lists are in tests/executor/test_confine_cloud.py. ----
+#[test]
+fn confine_allows_known_variables() {
+    let root = tmp_root();
+    for good in [
+        "cache/smoke.$F4.vdb", "cache/smoke_${F4}_v1.vdb", "${OS}2.obj", "$F.obj", "$FF.obj",
+        "$T.obj", "${T}.obj", "$OS.obj", "$OS/$OS.$F4.exr", "${OS}/a.$F.b", "$F4$OS.obj", "bake/$(CHANNEL).png", "bake/tile_$(X)_$(Y).$F.png",
+        "bake/map_<UDIM>.png",
+    ] {
+        assert!(confine_path(&root, good, true).is_ok(), "must allow '{good}'");
+    }
+}
+
+#[test]
+fn confine_rejects_other_variables() {
+    let root = tmp_root();
+    for bad in [
+        "$HIP/a.obj", "$JOB/a.obj", "$NAME/a.obj", "a_$SF.obj", "a_$ST.obj", "a_$N.obj", "$F0.obj", "$F10.obj",
+        "$F4X.obj", "$f.obj", "$OS_a.obj", "$F4\u{e9}.obj", "${F.obj", "${}.obj", "${ F }.obj", "${NAME}.obj",
+        "${F4X}.obj", "$$F.obj", "$.obj", "a$", "$(CHANNEL)/a.png", "$(NAME).png", "$(${F}X).png", "$F4../a.obj",
+        ".$F4./a.obj", ".${OS}./a.obj",
+    ] {
+        assert!(confine_path(&root, bad, true).is_err(), "must reject '{bad}'");
+    }
+    for bad in ["$F4:e", "${F4:e}", "${F4}:e", "a\\$F4"] {
+        assert!(check_variables(bad, true).is_err(), "must reject '{bad}'");
+    }
+}
+
+#[test]
+fn confine_working_directory_with_dollar() {
+    let root = tmp_root();
+    let named = root.join("shots$ZZ");
+    fs::create_dir_all(&named).unwrap();
+    let err = confine_path(&named, "a.obj", true).unwrap_err().to_string();
+    assert!(err.contains("working directory has a `$`"), "{err}");
+    // A `$` at the end of a name, as in a hidden share, stays a plain character.
+    let share = root.join("shots$");
+    fs::create_dir_all(&share).unwrap();
+    assert!(confine_path(&share, "a.$F4.obj", true).is_ok());
 }
 
 // ---- typed validation (V6 clamps, unknown-key rejection, enums, required) ----

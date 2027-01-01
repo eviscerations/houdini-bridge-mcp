@@ -2,3 +2,4 @@
 # The core MCP (gateway + in-Houdini executor) needs none of this — only the
 # tile-prep downloader does. Install with:  python -m pip install -r downloader/requirements.txt
 numpy>=1.21
+rasterio>=1.3

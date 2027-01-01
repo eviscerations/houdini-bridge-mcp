@@ -353,6 +353,60 @@ pub(super) fn validate_value(p: &Param, v: &Value, working_dir: &Path) -> Result
     })
 }
 
+/// Refuse any `$` in a path part that is not an allowed variable. Houdini fills in `$` variables
+/// itself, so a path may only use the ones whose value is known: the frame ($F, $F4, $FF),
+/// the time ($T) and the node name ($OS), bare or in braces; and in a file name the bakers' own
+/// $(CHANNEL), $(X) and $(Y). The executor has the same rule (`_check_variables` in server.py): keep the
+/// two the same.
+pub(super) fn check_variables(part: &str, is_file_name: bool) -> Result<()> {
+    let is_variable = |name: &str| match name.as_bytes() {
+        b"F" | b"FF" | b"T" | b"OS" => true,
+        [b'F', digit] => (b'1'..=b'9').contains(digit),
+        _ => false,
+    };
+    // `rest` becomes the part without its allowed variables. `None` = a `$` that is not allowed.
+    let rest = (|| {
+        let mut pieces = part.split('$');
+        let mut rest = pieces.next()?.to_string();
+        for piece in pieces {
+            if rest.ends_with('\\') {
+                return None; // Houdini drops a backslash in front of a `$`
+            }
+            if let Some(tail) = ["(CHANNEL)", "(X)", "(Y)"].iter().find_map(|t| piece.strip_prefix(t)) {
+                if !is_file_name {
+                    return None;
+                }
+                rest.push_str(tail);
+                continue;
+            }
+            // Braces end a variable. Without them it ends at the first character that is no letter, digit
+            // or `_`. A `:` after it starts a modifier.
+            let (name, tail) = match piece.strip_prefix('{') {
+                Some(braced) => braced.split_once('}')?,
+                None => piece.split_at(
+                    piece
+                        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii()))
+                        .unwrap_or(piece.len()),
+                ),
+            };
+            if !is_variable(name) || tail.starts_with(':') {
+                return None;
+            }
+            rest.push_str(tail);
+        }
+        Some(rest)
+    })();
+    // What is left must still be a name.
+    let is_dots = |rest: &str| rest.matches('.').count() > 1 && rest.trim_matches(['.', ' ']).is_empty();
+    if rest.map_or(true, |rest| part.contains('$') && is_dots(&rest)) {
+        bail!(
+            "path uses a `$` that is not allowed here: {part} (allowed: $F, $F1 to $F9, $FF, $T, $OS, also as \
+             ${{F4}}; and $(CHANNEL), $(X), $(Y) in a file name)"
+        );
+    }
+    Ok(())
+}
+
 /// `realpath`-confine a caller-supplied path to the working directory (defense-in-depth over the
 /// executor's own `confined_path`). Resolves the longest existing ancestor with `canonicalize`
 /// (following symlinks, collapsing `..`) then re-checks it is under the canonical root — closing
@@ -412,6 +466,17 @@ pub(crate) fn confine_path(working_dir: &Path, raw: &str, write: bool) -> Result
 
     if !resolved.starts_with(&root) {
         bail!("path '{raw}' escapes the working directory");
+    }
+    if resolved.to_string_lossy().contains('$') {
+        let shown = root.to_string_lossy();
+        if shown.split('$').skip(1).any(|after| !after.is_empty() && !after.starts_with(std::path::is_separator)) {
+            bail!("the working directory has a `$` in its name, which Houdini reads as a variable; choose a folder without one: {shown}");
+        }
+        let below = resolved.strip_prefix(&root)?;
+        let last = below.components().count().saturating_sub(1);
+        for (i, part) in below.components().enumerate() {
+            check_variables(&part.as_os_str().to_string_lossy(), i == last)?;
+        }
     }
     if !write && resolved.metadata().is_err() {
         bail!("path '{raw}' does not exist under the working directory");

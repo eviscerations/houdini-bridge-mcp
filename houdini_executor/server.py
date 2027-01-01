@@ -17,6 +17,7 @@ handlers live in `handlers/` and register themselves via the `endpoint` decorato
 import os
 import sys
 import json
+import re
 import queue
 import threading
 import traceback
@@ -48,7 +49,7 @@ DEV_RELOAD = False
 MAX_BODY_BYTES = 1_048_576  # 1 MB request-body cap (DoS guard)
 MAIN_THREAD_TIMEOUT = 60.0
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 # ── main-thread marshalling ──────────────────────────────────────────────────
@@ -128,6 +129,48 @@ def _effective_working_dir():
     _WD_CACHE = (mtime, wd)
     return wd
 
+# Houdini fills in `$` variables itself, so a path may only use the ones whose value is known: the frame
+# ($F, $F4, $FF), the time ($T) and the node name ($OS), bare or in braces. A letter, digit or `_` after a
+# bare one names another variable, and `:` starts a modifier.
+_KNOWN = r"(?:F[1-9]?|FF|T|OS)"
+_PATH_VARIABLE = rf"\$(?:{_KNOWN}(?![A-Za-z0-9_]|[^\x00-\x7f])|\{{{_KNOWN}\}})(?!:)"
+_FOLDER_VARIABLES = re.compile(_PATH_VARIABLE)
+# `$(CHANNEL)`, `$(X)` and `$(Y)` are filled in by the bakers, not by Houdini, and only in a file name.
+_FILE_NAME_VARIABLES = re.compile(_PATH_VARIABLE + r"|\$\((?:CHANNEL|X|Y)\)")
+# Some nodes read several files from one value, with a space between them (a LOP Reference). A path that is
+# checked as one must stay one, so nothing in it may start a second path.
+_SECOND_PATH = re.compile(r"""[\s"',;|]["']?(?:[\\/]|[A-Za-z][A-Za-z0-9+.-]*:|~[\\/]|\.\.(?:[\\/]|$))""")
+# The same path with a `..` step would mean something else if it were read as two.
+_SEPARATOR = re.compile(r"""[\s"',;|]""")
+_STEP_UP = re.compile(r"""(?:^|[\s"',;|/])\.\.(?:[\s"',;|/]|$)""")
+
+
+def _check_variables(parts):
+    """Refuse any `$` in the path `parts` that is not an allowed variable. The gateway has the same rule
+    (`check_variables` in tools/schema.rs): keep the two the same."""
+    for i, part in enumerate(parts):
+        if "$" not in part:
+            continue
+        allowed = _FILE_NAME_VARIABLES if i == len(parts) - 1 else _FOLDER_VARIABLES
+        rest = allowed.sub("", part)
+        # What is left must be plain text and still a name. On Linux a backslash is an ordinary character,
+        # but Houdini drops it in front of a `$`.
+        if "$" in rest or "\\$" in part or (rest.count(".") > 1 and not rest.strip(". ")):
+            raise PermissionError(
+                f"path uses a `$` that is not allowed here: {part} (allowed: $F, $F1 to $F9, $FF, $T, $OS, "
+                "also as ${F4}; and $(CHANNEL), $(X), $(Y) in a file name)")
+
+
+def safe_name(value) -> str:
+    """Return a file-name piece (map, asset, layer, cache name) unchanged, or raise if it could change the
+    folder that the node writes to."""
+    s = str(value)
+    if "/" in s or "\\" in s or ".." in s or ":" in s:
+        raise ValueError("name must not contain a path (no / \\ .. or drive): %r" % s)
+    _check_variables([s])
+    return s
+
+
 def confined_path(path: str) -> str:
     """Resolve `path` and require it to sit under WORKING_DIR. Raises on escape.
 
@@ -153,7 +196,27 @@ def confined_path(path: str) -> str:
     root = base + os.sep
     if resolved != base and not resolved.startswith(root):
         raise PermissionError(f"path outside working directory: {path}")
+    given, top = (os.path.normcase(p).replace("\\", "/") for p in (path, root))
+    given = given[len(top):] if given.startswith(top) else given
+    if _SECOND_PATH.search(resolved[len(root):]) or (_SEPARATOR.search(given) and _STEP_UP.search(given)):
+        raise PermissionError(f"give one path at a time, without quotes: {path}")
+    if "$" in resolved:
+        if re.search(r"\$(?![\\/]|$)", base):
+            raise PermissionError(f"the working directory has a `$` in its name, which Houdini reads as a "
+                                  f"variable; choose a folder without one: {base}")
+        _check_variables(resolved[len(root):].split(os.sep))
+        # Houdini drops a backslash in front of a `$`, which would join two folder names.
+        if os.sep == "\\":
+            resolved = resolved.replace("\\", "/")
     return resolved
+
+
+def list_item(path: str) -> str:
+    """Write a path from `confined_path` for a parm that reads several files from one value (a LOP Reference),
+    so that Houdini takes it as one: in double quotes if it has a space in it."""
+    if '"' in path:
+        raise PermissionError(f"the path has a double quote in it, which this setting cannot take: {path}")
+    return '"%s"' % path.replace(os.sep, "/") if _SEPARATOR.search(path) else path
 
 
 def clamp(value, lo, hi):

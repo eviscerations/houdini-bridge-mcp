@@ -13,13 +13,13 @@ SECURITY (this is the boundary): the adjust* nodes carry a VEXpression sub-path
 carries a 'vex' mode + vexcode# snippets; attribexpression is a pure VEX node (handled separately in
 the validated-VEX path, NOT wrapped here). The curated param tables below deliberately expose NONE of those code/file
 surfaces. The single filesystem parm exposed anywhere is attribfrommap's read-only texture `map_file`
-(ToolDef FsPath{write:false}, realpath-confined by the gateway) — a legitimate read-only asset path,
+(ToolDef FsPath{write:false}, confined by the gateway and by confined_path here) — a legitimate read-only asset path,
 and the node is still usable without it via its Color-Attribute / Volume source modes. No wrangle /
 VEX / exec is reachable through this lane.
 """
 
 import hou
-from houdini_executor.server import endpoint, child_after, clamp, bridge_input
+from houdini_executor.server import endpoint, child_after, clamp, bridge_input, confined_path
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
@@ -399,11 +399,13 @@ def attrib_from_map(params):
     export_attribute names the output; attrib_type float or vector; uv_attrib the UV set; color_channel
     which channel to read. map_file is a read-only, working-dir-confined asset path (only needed for the
     'on' source)."""
+    map_file = confined_path(params["map_file"]) if params.get("map_file") else None
     n = child_after(params["input"], "attribfrommap", params.get("name"))
+    if map_file:
+        _try_set(n, "filename", map_file)
     _apply(n, params, [
         ("group", "group", "s", None),
         ("map_source", "use_file", "m", ("off", "on", "vol")),
-        ("map_file", "filename", "s", None),
         ("volume_name", "volume_name", "s", None),
         ("uv_attrib", "uvattrib", "s", None),
         ("export_attribute", "export_attribute", "s", None),

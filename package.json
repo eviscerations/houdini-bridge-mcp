@@ -1,0 +1,12 @@
+{
+  "name": "houdini-bridge-mcp",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Houdini MCP server with 1,467 tools. Drives SideFX Houdini from Claude Desktop.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "homepage": "https://github.com/eviscerations/houdini-bridge-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eviscerations/houdini-bridge-mcp.git"
+  }
+}

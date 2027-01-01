@@ -6,14 +6,44 @@ All notable changes to houdini-bridge-mcp are documented here. The format follow
 
 ## [Unreleased]
 
+### Fixed
+- `snapshot` and `capture_ui` no longer open an MPlay window each time. If one stayed open after Houdini was closed,
+  the next Houdini session never answered the bridge. Snapshots are also faster now.
+
+## [0.1.1] — 2026-12-31
+
 ### Added
 - **Linux build** (x86_64), attached to each release as `houdini-bridge-mcp-linux-x86_64.tar.gz`, with
   [docs/LINUX.md](docs/LINUX.md). Not yet tried inside a real Houdini on Linux.
+- **Windows archive**, attached to each release as `houdini-bridge-mcp-windows-x86_64.zip`: the program together
+  with the folders that its install and firewall buttons need. The `.exe` alone does not have them.
 - `scripts/harden-firewall.sh`, the Linux counterpart of `harden-firewall.ps1`. The executor now checks
   for its rule on Linux and refuses to arm without it, as it does on Windows.
+- README and SECURITY in Ukrainian.
 
 ### Changed
+- File paths and file names in tool inputs accept only these Houdini variables: `$F`, `$F1` to `$F9`, `$FF`, `$T`
+  and `$OS`, also as `${F4}`, plus `$(CHANNEL)`, `$(X)` and `$(Y)` in a file name. Any other `$` is refused with a
+  clear message. This list is not for `set_parm`, which still refuses every `$`.
+- `set_parm` and `shader_set_param` share one set of rules. A setting that a node builds a file path from, such as
+  a File Cache's `cachename`, takes a plain name. The value goes into the setting you name, never into one that it
+  is linked to.
+- A path input takes one path. A setting with a file button takes a plain name or a path in the working
+  directory. One that takes several files, such as `filepath1` on a LOP Reference, needs double quotes around a
+  path that has a space in it. `karma_render_products` takes a plain name for `product_name`.
+- `batch_export` refuses values with a backtick or a `$`.
 - The gateway always connects to the executor directly, even when `http_proxy` is set.
+- Text with a backtick is refused in every tool, as `set_parm` already did.
+
+### Fixed
+- Houdini's console said `executor armed.` even when arming had been refused. It now shows only the real state.
+- The window showed empty squares instead of the status dots, the arrow in the Armed button and the arrow
+  in the audit log.
+- `acquire_terrain` stopped with an error after a clean setup, because `rasterio` was missing from
+  `downloader/requirements.txt`.
+- `acquire_terrain` could pick a nearly empty 1 m tile, miss Montana lidar sheets next to the first one, take the
+  wrong survey from a sheet, or return empty ground as a success. It now takes the data that covers the area. If
+  the 1 m data is empty there, it gets the 10 m terrain and says so. If only part is covered, it says how much.
 
 ## [0.1.0] — 2026-08-06
 

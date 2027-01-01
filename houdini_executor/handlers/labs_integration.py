@@ -23,7 +23,7 @@ SECURITY (data-only boundary):
 """
 
 import hou
-from houdini_executor.server import endpoint, confined_path, clamp, child_after, bridge_input
+from houdini_executor.server import endpoint, confined_path, safe_name, clamp, child_after, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 
 
@@ -45,10 +45,7 @@ def _try_set_tuple(node, parm, values):
 def _safe_token(v):
     """Sanitize a group / attribute token: reject path separators, parent refs and drive letters so a
     group name can never smuggle a filesystem path."""
-    s = str(v)
-    if "/" in s or "\\" in s or ".." in s or ":" in s:
-        raise ValueError("token must not contain a path (no / \\ .. or drive): %r" % s)
-    return s
+    return safe_name(v)
 
 
 # ── 1. instant_meshes (chain; in0 mesh, in1 optional guide) — field-aligned quad remesh ──────────

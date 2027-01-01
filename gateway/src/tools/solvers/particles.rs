@@ -301,7 +301,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("alphatype", Enum(&["constant", "ramp"]), "color/sprite: Alpha mode."),
                 Param::opt("alpha", Num { min: 0.0, max: 1.0 }, "color/sprite: Alpha value."),
                 // op=sprite (popsprite)
-                Param::opt("spritemap", Str, "sprite: texture map path."),
+                Param::opt("spritemap", FsPath { write: false }, "sprite: texture map file (confined)."),
                 Param::opt("cropmode", Enum(&["offset", "spritesheet"]), "sprite: texture crop mode."),
                 Param::opt("textureindex", Int { min: 0, max: 1_000_000 }, "sprite: texture/sheet index."),
                 Param::opt("spriterot", Num { min: -1_000_000.0, max: 1_000_000.0 }, "sprite: rotation (deg)."),

@@ -218,10 +218,10 @@ fn launcher_visuals() -> egui::Visuals {
     v.override_text_color = Some(TEXT);
     v.hyperlink_color = ORANGE;
     v.selection.bg_fill = ORANGE.linear_multiply(0.4);
-    v.selection.stroke = egui::Stroke::new(1.0, ORANGE);
+    v.selection.stroke = egui::Stroke::new(1.0_f32, ORANGE);
     v.widgets.inactive.bg_fill = PANEL;
     v.widgets.inactive.weak_bg_fill = PANEL;
-    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, ORANGE);
+    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, ORANGE);
     v.widgets.active.bg_fill = Color32::from_rgb(48, 48, 48);
     v
 }
@@ -242,7 +242,7 @@ impl App {
         }
         self.config.working_dir = new.clone();
         match self.config.save() {
-            Ok(()) => self.dir_status = Some("✓ working directory updated".into()),
+            Ok(()) => self.dir_status = Some("working directory updated".into()),
             Err(e) => self.dir_status = Some(format!("saved in memory, but config write failed: {e}")),
         }
         // Publish to arm.json so every running gateway picks up the new root on its next call.
@@ -927,7 +927,7 @@ fn header_ui(
                         let sub = if armed { Color32::from_rgb(70, 35, 15) } else { MUTED };
                         ui.label(RichText::new(v).small().color(sub));
                     });
-                    ui.menu_button(RichText::new("▾").strong().color(on_pill), |ui| {
+                    ui.menu_button(RichText::new("⏷").strong().color(TEXT), |ui| {
                         if ui.button("Reload handlers").clicked() {
                             *do_reload = true;
                             ui.close_menu();
@@ -967,7 +967,7 @@ fn header_ui(
             } else {
                 Color32::from_rgb(120, 120, 120)
             };
-            ui.colored_label(dot, "●");
+            status_dot(ui, dot);
         });
     });
 }
@@ -1021,7 +1021,7 @@ fn boxed_field(ui: &mut egui::Ui, text: &str, min_width: f32) {
     egui::Frame::none()
         .fill(SUNKEN)
         .rounding(egui::Rounding::same(4.0))
-        .stroke(egui::Stroke::new(1.0, BORDER))
+        .stroke(egui::Stroke::new(1.0_f32, BORDER))
         .inner_margin(egui::Margin::symmetric(8.0, 5.0))
         .show(ui, |ui| {
             ui.set_min_width(min_width);
@@ -1048,6 +1048,12 @@ fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     resp
 }
 
+/// A small filled circle. Drawn, because the font used for normal text has no such character.
+fn status_dot(ui: &mut egui::Ui, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+    ui.painter().circle_filled(rect.center(), 4.0, color);
+}
+
 /// Render the audit log: a colored dot, the tool name, `→`, a short detail, and a right-aligned
 /// timestamp per row. `max_height` bounds the mini-log on the Status pane.
 fn render_audit(ui: &mut egui::Ui, rows: &VecDeque<LogRow>, max_height: Option<f32>) {
@@ -1068,9 +1074,9 @@ fn render_audit(ui: &mut egui::Ui, rows: &VecDeque<LogRow>, max_height: Option<f
                 } else {
                     Color32::from_rgb(220, 90, 80)
                 };
-                ui.colored_label(dot, "●");
+                status_dot(ui, dot);
                 ui.label(RichText::new(&r.endpoint).monospace().strong().color(ORANGE));
-                ui.label(RichText::new("→").color(MUTED));
+                ui.label(RichText::new("→").monospace().color(MUTED));
                 ui.label(RichText::new(&r.summary).monospace().color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(&r.ts).small().color(MUTED));
@@ -1099,8 +1105,12 @@ fn armed_config(cfg: &Config) -> Config {
 /// and a flat distribution (exe next to the resources). Walks up from the exe looking for the marker
 /// dirs, then falls back to the configured `downloader_root`, then the cwd.
 fn resource_root(cfg: &Config) -> PathBuf {
+    resource_root_from(std::env::current_exe().ok().as_deref(), cfg)
+}
+
+fn resource_root_from(exe: Option<&Path>, cfg: &Config) -> PathBuf {
     let has_markers = |d: &Path| d.join("houdini_package").is_dir() && d.join("scripts").is_dir();
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(exe) = exe {
         let mut cur = exe.parent();
         for _ in 0..6 {
             match cur {
@@ -1373,4 +1383,53 @@ fn now_hms() -> String {
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let s = secs % 86_400;
     format!("{:02}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A character that the built-in fonts lack shows up as an empty square in the window.
+    #[test]
+    fn window_text_uses_only_characters_the_fonts_have() {
+        let source = include_str!("gui.rs");
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let (normal, mono) = (egui::FontId::proportional(14.0), egui::FontId::monospace(14.0));
+        let mut missing = Vec::new();
+        for (i, line) in source.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+            for c in line.chars().filter(|c| !c.is_ascii()) {
+                // The arrow exists only in the monospace font; the audit log uses that font.
+                let font = if c == '→' { &mono } else { &normal };
+                if !ctx.fonts(|f| f.has_glyph(font, c)) {
+                    missing.push(format!("line {}: {c}", i + 1));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "not in the built-in fonts: {missing:?}");
+    }
+
+    /// The release archives put the program next to the folders it needs; a build from source has it
+    /// deep inside `gateway/target/release`. Both must find the folders, and so the install button.
+    #[test]
+    fn resources_are_found_in_an_unpacked_archive_and_in_a_source_build() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let cfg = Config {
+            working_dir: PathBuf::new(),
+            executor_host: String::new(),
+            executor_port: 0,
+            token: String::new(),
+            logging_enabled: false,
+            houdini_dir: None,
+            prep_python: Vec::new(),
+            downloader_root: None,
+            help_url: None,
+        };
+        for exe in ["houdini-bridge-mcp.exe", "gateway/target/release/houdini-bridge-mcp.exe"] {
+            let root = resource_root_from(Some(&repo.join(exe)), &cfg);
+            assert_eq!(root, repo, "{exe}");
+            assert!(root.join("houdini_package/houdini-bridge-mcp.json").is_file());
+            assert!(root.join("houdini_executor/server.py").is_file());
+        }
+    }
 }

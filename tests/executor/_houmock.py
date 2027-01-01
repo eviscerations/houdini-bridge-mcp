@@ -786,6 +786,9 @@ class MockParm(object):
     def deleteAllKeyframes(self):
         pass
 
+    def getReferencedParm(self):
+        return self                     # no reference to another parm
+
     def setKeyframe(self, kf):
         LOG.append(("setKeyframe", self._node.path(), self._name))
 

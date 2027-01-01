@@ -21,7 +21,7 @@ handlers covers both the base and ::2.0 node types listed in the wave plan.
 """
 
 from houdini_executor.server import (
-    endpoint, resolve_node, clamp, confined_path, stage_context,
+    endpoint, resolve_node, clamp, confined_path, stage_context, safe_name,
 )
 from houdini_executor.handlers._parmutil import _try_set
 
@@ -260,16 +260,17 @@ def karma_render_products(params):
     execute button, no code surface.
 
     output (opt) = first product's output image path (write-confined); product_name (opt) = first
-    product prim name; camera (opt) = camera PRIM path; resolution [x,y] (clamped 16..8192);
-    parentprimpath (opt); input (opt); name (opt)."""
+    product prim name (a plain name, it also goes into the image name); camera (opt) = camera PRIM path;
+    resolution [x,y] (clamped 16..8192); parentprimpath (opt); input (opt); name (opt)."""
+    product_name = safe_name(params["product_name"]) if params.get("product_name") else None
     n = _stage_node("karmarenderproducts", params.get("name"), params.get("input"))
     applied = {}
     out_path = None
     if params.get("output"):
         out_path = confined_path(str(params["output"]))
         applied["output"] = _try_set(n, "productName_0", out_path)
-    if params.get("product_name"):
-        applied["product_name"] = _try_set(n, "primname_0", str(params["product_name"]))
+    if product_name:
+        applied["product_name"] = _try_set(n, "primname_0", product_name)
     if params.get("camera"):
         applied["camera"] = _try_set(n, "camera", str(params["camera"]))
     _set_resolution(n, params.get("resolution"), applied)

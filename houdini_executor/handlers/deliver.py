@@ -10,7 +10,7 @@ SECURITY CONTRACT:
 import os
 import hou
 from houdini_executor.server import (
-    endpoint, confined_path, resolve_node, out_context, clamp, WORKING_DIR,
+    endpoint, confined_path, resolve_node, out_context, clamp, WORKING_DIR, _reject_backticks,
 )
 from houdini_executor.handlers._parmutil import _try_set
 
@@ -113,6 +113,18 @@ def _sanitize_token(s):
     return tok[:64]
 
 
+def _check_split_value(attr, value):
+    """Values read from the geometry go into the Blast group, so they follow the same rule as a caller's."""
+    where = "the '%s' value %r" % (attr, value)
+    fix = " Rename this value on the geometry, then export again."
+    try:
+        _reject_backticks(str(value), where)
+    except ValueError as exc:
+        raise ValueError(str(exc) + fix) from None
+    if "$" in str(value):
+        raise ValueError("REFUSED: %s contains a `$`, which Houdini reads as a variable.%s" % (where, fix))
+
+
 @endpoint("batch_export")
 def batch_export(params):
     """Split `input` geometry into PARTITIONS and write ONE confined file per partition (the #1
@@ -124,7 +136,8 @@ def batch_export(params):
     (confined; defaults to the working dir) + basename + format (bgeo.sc default | bgeo | obj | ply |
     geo | vdb) name the files: <basename>_<partition>.<format>. max_files (default 512) caps the write
     count so a mis-split can't spray thousands of files. Returns the list of files written. Partition
-    labels feed a Blast group expression, so `name`/`attribute` values should be token-like (no spaces).
+    labels feed a Blast group expression, so `name`/`attribute` values should be token-like (no spaces);
+    a value with a backtick or a `$` is refused before anything is written.
     ALL writes are realpath-confined to the working directory."""
     src = resolve_node(params["input"])
     geo = src.geometry()
@@ -154,6 +167,8 @@ def batch_export(params):
             vals = sorted({pt.attribValue(attr) for pt in geo.points()}, key=str)
         else:
             raise ValueError("attribute '%s' not found on prims or points of %s" % (attr, src.path()))
+        for v in vals:
+            _check_split_value(attr, v)
         parts = [(v, "@%s=%s" % (attr, v)) for v in vals]
     else:
         raise ValueError("split_by must be name|group|attribute")
@@ -465,6 +480,9 @@ def snapshot(params):
             fb.useResolution(True)
             fb.resolution((int(params["resx"]), int(params["resy"])))
         fb.output(tmp)
+        # The picture goes to the file only. An MPlay window opened here outlives Houdini and keeps the
+        # bridge's port, so the next Houdini session would never get a call.
+        fb.outputToMPlay(False)
         sv.flipbook(vp, fb)
         res_used = None
         mode = "flipbook"
@@ -684,6 +702,7 @@ def capture_ui(params):
             fb.useResolution(True)
             fb.resolution((int(params["resx"]), int(params["resy"])))
         fb.output(gl_png)
+        fb.outputToMPlay(False)  # file only, see snapshot
         sv.flipbook(vp, fb)
         if not os.path.isfile(gl_png):
             raise ValueError("viewport GL capture produced no file")

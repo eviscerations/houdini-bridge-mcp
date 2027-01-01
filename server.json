@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eviscerations/houdini-bridge-mcp",
+  "title": "Houdini Bridge",
+  "description": "Houdini MCP server with 1,467 tools. Drives SideFX Houdini from Claude Desktop.",
+  "repository": {
+    "url": "https://github.com/eviscerations/houdini-bridge-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://shashin.studio/houdini-bridge/",
+  "version": "0.1.1"
+}
