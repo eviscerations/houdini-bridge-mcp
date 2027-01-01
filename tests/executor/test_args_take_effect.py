@@ -73,6 +73,12 @@ def drape_direction():
     check(near(b.minvec()[1], 0) and near(b.maxvec()[1], 0), "drape falls straight down onto the surface")
     b = box(call("drape", input=ball, collision=floor, distance=5)["node"])
     check(b.minvec()[1] > 8, "drape `distance` is how far a point may travel")
+    pointy = call("normals", input=ball, mode="point")["node"]
+    n = hou.node(call("drape", input=pointy, collision=floor)["node"])
+    moved = max(abs(p.position()[i] - q.position()[i]) for i in (0, 2)
+                for p, q in zip(n.inputs()[0].geometry().points(), n.geometry().points()))
+    check(n.inputs()[0].geometry().findPointAttrib("N") is not None and moved < 1e-3,
+          "drape falls straight down when the points have normals of their own")
 
 
 @case
