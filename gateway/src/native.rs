@@ -296,12 +296,61 @@ fn recipe_hay(r: &Value) -> String {
     hay.to_lowercase()
 }
 
+/// The words of a query worth matching: lower case, fillers dropped, a plural `s` cut so that
+/// "buildings" finds "building".
+fn query_words(q: &str) -> Vec<String> {
+    const FILLER: &[&str] = &["a", "an", "the", "of", "and", "or", "in", "on", "to", "for", "with", "from",
+        "into", "my", "i", "is", "it", "how", "do", "make", "create", "build", "want", "some"];
+    let mut out: Vec<String> = Vec::new();
+    for w in q.to_lowercase().split(|c: char| !c.is_alphanumeric()) {
+        if w.is_empty() || FILLER.contains(&w) {
+            continue;
+        }
+        let w = if w.len() > 3 && w.ends_with('s') && !w.ends_with("ss") { &w[..w.len() - 1] } else { w };
+        if !out.iter().any(|o| o == w) {
+            out.push(w.to_string());
+        }
+    }
+    out
+}
+
+const WORD_MATCHES_MAX: usize = 10;
+
+/// Rows that contain the whole query, in file order. When none does, the rows that contain most of its
+/// words, best first (at most `WORD_MATCHES_MAX`), so "city street buildings" still lands somewhere.
+/// The flag says which of the two it was. `hay` must return lower-case text.
+fn match_rows<'a>(rows: &'a [Value], q: &str, hay: impl Fn(&Value) -> String) -> (Vec<&'a Value>, bool) {
+    let q = q.trim().to_lowercase();
+    let whole: Vec<&Value> = rows.iter().filter(|r| hay(r).contains(&q)).collect();
+    if !whole.is_empty() {
+        return (whole, false);
+    }
+    let words = query_words(&q);
+    let mut hits: Vec<(usize, &Value)> = rows.iter()
+        .map(|r| {
+            let h = hay(r);
+            let tokens: Vec<&str> = h.split(|c: char| !c.is_alphanumeric()).collect();
+            // a word counts where a word of the row starts with it ("rig" finds "rigging", not "bright")
+            (words.iter().filter(|w| tokens.iter().any(|t| t.starts_with(w.as_str()))).count(), r)
+        })
+        .filter(|(n, _)| *n > 0)
+        .collect();
+    hits.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
+    (hits.into_iter().take(WORD_MATCHES_MAX).map(|(_, r)| r).collect(), true)
+}
+
+fn route_hay(row: &Value) -> String {
+    ["input_element", "geometry_class", "lane", "entry_recipe", "notes", "axis"].iter()
+        .filter_map(|k| row.get(*k).and_then(Value::as_str))
+        .collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
 /// Query the bundled workflow-recipe reference (`reference/recipes.json`) — canonical, tool-mapped
 /// "how to actually do X" recipes, each an ordered sequence of THIS server's real tools + the params
 /// that matter + per-step landmark/verify/geometry_out. Read-only + offline (a local JSON read); no
 /// Houdini session. Modes: `classify`=<what you're looking at> -> the ROUTING table (input element ->
 /// lane -> entry_recipe; START HERE); `recipe`=<id> -> the full ordered steps; `domain`=<any domain
-/// name> -> that domain's recipes (brief); `search`=<substring> over id/title/summary + step tools;
+/// name> -> that domain's recipes (brief); `search`=<words> over id/title/summary + step tools;
 /// none -> the recipe index + routing table. Serves data; never actuates.
 pub fn recipe_reference(args: &Value, ncfg: &NativeCfg) -> Result<Value> {
     let base = ncfg
@@ -321,9 +370,7 @@ pub fn recipe_reference(args: &Value, ncfg: &NativeCfg) -> Result<Value> {
         }) {
             return Ok(r.clone());
         }
-        let idl = id.to_lowercase();
-        let matches: Vec<Value> =
-            recipes.iter().filter(|r| recipe_hay(r).contains(&idl)).map(recipe_brief).collect();
+        let matches: Vec<Value> = match_rows(&recipes, id, recipe_hay).0.into_iter().map(recipe_brief).collect();
         return Ok(json!({ "recipe": id, "found": false,
                           "note": "no recipe with that id; closest matches:", "matches": matches }));
     }
@@ -336,10 +383,9 @@ pub fn recipe_reference(args: &Value, ncfg: &NativeCfg) -> Result<Value> {
     }
     // search=<substr> over id/title/summary + step tools + tool_manifest + classify.
     if let Some(q) = args.get("search").and_then(Value::as_str) {
-        let ql = q.to_lowercase();
-        let list: Vec<Value> =
-            recipes.iter().filter(|r| recipe_hay(r).contains(&ql)).map(recipe_brief).collect();
-        return Ok(json!({ "search": q, "count": list.len(), "matches": list }));
+        let (rows, by_word) = match_rows(&recipes, q, recipe_hay);
+        let list: Vec<Value> = rows.into_iter().map(recipe_brief).collect();
+        return Ok(json!({ "search": q, "count": list.len(), "matched_by_word": by_word, "matches": list }));
     }
     // classify=<element> -> the ROUTING table: which lane + entry_recipe fits an input element
     // ("a building", "a photo of a facade", "terrain"). The router is the front door: what am I
@@ -347,17 +393,8 @@ pub fn recipe_reference(args: &Value, ncfg: &NativeCfg) -> Result<Value> {
     // routing table so an agent can see every lane.
     let routing = data.get("routing").and_then(Value::as_array).cloned().unwrap_or_default();
     if let Some(el) = args.get("classify").and_then(Value::as_str) {
-        let ell = el.to_lowercase();
-        let matches: Vec<Value> = if ell.is_empty() {
-            routing.clone()
-        } else {
-            routing.iter().filter(|row| {
-                ["input_element", "geometry_class", "lane", "entry_recipe", "notes", "axis"].iter().any(|k| {
-                    row.get(*k).and_then(Value::as_str).map(|s| s.to_lowercase().contains(&ell)).unwrap_or(false)
-                })
-            }).cloned().collect()
-        };
-        return Ok(json!({ "classify": el, "count": matches.len(), "routes": matches,
+        let (rows, by_word) = match_rows(&routing, el, route_hay);
+        return Ok(json!({ "classify": el, "count": rows.len(), "matched_by_word": by_word, "routes": rows,
             "routing_note": data.get("routing_note"),
             "note": "each route names an entry_recipe — call recipe=<entry_recipe> for its ordered, verifiable steps. Each route also carries axis=image-element (reach by decomposing a photo/scene) vs axis=task-intent (invoke by task on geometry you already have — not image-reachable); classify=task-intent lists every verb lane." }));
     }
@@ -369,7 +406,7 @@ pub fn recipe_reference(args: &Value, ncfg: &NativeCfg) -> Result<Value> {
         "routing": routing,
         "count": recipes.len(),
         "recipes": recipes.iter().map(recipe_brief).collect::<Vec<_>>(),
-        "usage": "classify=<what you're looking at> -> routing table (start here); recipe=<id> -> full ordered steps; domain=<name> -> a domain's recipes; search=<substring> (indexes step tools too). Routes carry axis=image-element vs task-intent (see routing_note); classify=task-intent lists the verb lanes."
+        "usage": "classify=<what you're looking at> -> routing table (start here); recipe=<id> -> full ordered steps; domain=<name> -> a domain's recipes; search=<words> (indexes step tools too). Routes carry axis=image-element vs task-intent (see routing_note); classify=task-intent lists the verb lanes."
     }))
 }
 
@@ -453,7 +490,7 @@ pub fn capabilities(_args: &Value, ncfg: &NativeCfg) -> Result<Value> {
         "references": {
             "node_reference": "Offline authoritative Houdini node catalog (live-probed) — real node types + real parameter names; the source of truth for what node chains are possible. Call node_reference with node=<type>, search=<substring>, or category=<Sop|Object|Dop|Driver|Cop|Cop2|Lop|Vop|Chop|Shop|Top>.",
             "vex_reference": "Offline VEX reference — builtin functions (signatures + summaries) plus a wrangle workflow guide. REFERENCE ONLY: the executor never runs VEX; use it to propose VEX text for the user to paste into a wrangle by hand. Call vex_reference with function=<name>, search=<substring>, category=<group>, or topic=<key>.",
-            "recipe_reference": "Canonical, tool-mapped workflow recipes — how to actually do X with these tools (FLIP/pyro/RBD/procedural/material), each an ordered sequence of real tools + the params that matter. Call recipe_reference with classify=<what you're looking at> for the routing table (start here), recipe=<id>, domain=<any domain name>, or search=<substring>; no args for the index.",
+            "recipe_reference": "Canonical, tool-mapped workflow recipes — how to actually do X with these tools (FLIP/pyro/RBD/procedural/material), each an ordered sequence of real tools + the params that matter. Call recipe_reference with classify=<what you're looking at> for the routing table (start here), recipe=<id>, domain=<any domain name>, or search=<words>; no args for the index.",
             "houdini_help_server": "The running Houdini instance serves its full offline help over local HTTP (default http://127.0.0.1:48626/) — node docs, VEX, and examples, straight from the installed version.",
             "tool_params": "Each tool's exact typed parameters (names, kinds, ranges, enum tokens) are enforced by the gateway — pass them verbatim. Unknown params are rejected; numerics are clamped; every filesystem path is confined to the one working directory."
         },
@@ -619,4 +656,46 @@ fn guide_examples(base: &Path, func: &str) -> Vec<String> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> NativeCfg {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+        NativeCfg { prep_python: vec![], downloader_root: Some(root), min_action_interval_ms: 0 }
+    }
+
+    fn ids(v: &Value, list: &str, key: &str) -> Vec<String> {
+        v[list].as_array().unwrap().iter().map(|r| r[key].as_str().unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn a_phrase_no_recipe_contains_is_matched_by_its_words() {
+        let r = recipe_reference(&json!({ "search": "city street buildings" }), &cfg()).unwrap();
+        assert_eq!(r["matched_by_word"], true);
+        let found = ids(&r, "matches", "id");
+        assert!(found[..3].contains(&"proc_building".to_string()), "{found:?}");
+        assert!(found.len() <= WORD_MATCHES_MAX);
+
+        let r = recipe_reference(&json!({ "classify": "a street with buildings" }), &cfg()).unwrap();
+        assert!(ids(&r, "routes", "entry_recipe").contains(&"model_hardsurface_kit".to_string()), "{r}");
+    }
+
+    #[test]
+    fn a_phrase_a_recipe_contains_still_matches_exactly() {
+        let r = recipe_reference(&json!({ "search": "rbd_exploded" }), &cfg()).unwrap();
+        assert_eq!(r["matched_by_word"], false);
+        assert!(r["count"].as_u64().unwrap() > 0);
+        let all = recipe_reference(&json!({ "classify": "" }), &cfg()).unwrap();
+        assert_eq!(all["count"], 32);
+        let none = recipe_reference(&json!({ "search": "zzqx" }), &cfg()).unwrap();
+        assert_eq!(none["count"], 0);
+    }
+
+    #[test]
+    fn query_words_drops_fillers_and_plurals() {
+        assert_eq!(query_words("How do I make the glass buildings, and a building?"), ["glass", "building"]);
+    }
 }
