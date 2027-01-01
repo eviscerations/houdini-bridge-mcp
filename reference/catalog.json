@@ -180,7 +180,7 @@
     },
     {
       "category": "Scene, navigation & viewport",
-      "description": "Auto-arrange a network's children so freshly added nodes don't stack — the Shift+L equivalent. Reach for this when the graph is a stacked mess, nodes are overlapping / piled on top of each other, or you just want to clean up / organize / tidy / untangle the node layout. parent is the network whose children to lay out (e.g. /obj or /obj/terrain).",
+      "description": "Auto-arrange a network's children so freshly added nodes don't stack — the Shift+L equivalent. Reach for this when the graph is a stacked mess, nodes are overlapping / piled on top of each other, or you just want to clean up / organize / tidy / untangle the node layout. parent is the network whose children to lay out (e.g. /obj or /obj/terrain). With only `parent` this is Lay Out All. The rest of the network editor's Layout menu is in the optional arguments: `nodes` for only some of them, `op` for a direction, one line, or even steps. Moves node tiles only: no cook, no wires changed.",
       "name": "layout_nodes",
       "params": [
         {
@@ -188,6 +188,45 @@
           "kind": "NodePath",
           "name": "parent",
           "required": true
+        },
+        {
+          "desc": "Only these children: names or paths (comma/JSON list). Default: all.",
+          "kind": "Str",
+          "name": "nodes",
+          "required": false
+        },
+        {
+          "choices": [
+            "auto",
+            "down",
+            "up",
+            "right",
+            "left",
+            "align_vertical",
+            "align_horizontal",
+            "distribute_vertical",
+            "distribute_horizontal"
+          ],
+          "desc": "auto = Houdini's own layout (default). down/up = rows, inputs above outputs (down lines up the first nodes, up the last); right/left = the same in columns, inputs on the left. align_* = one column (vertical) or row (horizontal) on the first node given; distribute_* = even steps between the two outer nodes.",
+          "kind": "Enum",
+          "name": "op",
+          "required": false
+        },
+        {
+          "desc": "Free space left and right between tiles (a tile is about 1 wide). Not for align/distribute.",
+          "kind": "Num",
+          "max": 100.0,
+          "min": 0.0,
+          "name": "horizontal_spacing",
+          "required": false
+        },
+        {
+          "desc": "Free space above and below. Not for align/distribute.",
+          "kind": "Num",
+          "max": 100.0,
+          "min": 0.0,
+          "name": "vertical_spacing",
+          "required": false
         }
       ]
     },

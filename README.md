@@ -1877,7 +1877,7 @@ no free-form code path exists. **Full parameter reference: see [docs/GUIDE.md](d
 | `save_scene` | Save / write the whole Houdini scene (all nodes and networks) to a .hip / .hipnc / .hiplc project file on disk, confined to the working directory — the 'save my work' / snapshot-the-session op. | `path` |
 | `select_node` | Select a node (clearing any prior selection) and make it the current node. | `node` (+1 optional) |
 | `frame_selected` | Frame the Scene Viewer on a node — the Shift+H 'home selected' equivalent, for precise framing in mixed-scale scenes where frame-all is useless. | 1 optional |
-| `layout_nodes` | Auto-arrange a network's children so freshly added nodes don't stack — the Shift+L equivalent. | `parent` |
+| `layout_nodes` | Auto-arrange a network's children so freshly added nodes don't stack — the Shift+L equivalent, plus the rest of the Layout menu: only some nodes, a direction, one line, even steps. | `parent` (+4 optional) |
 | `find_error_nodes` | Read-only diagnostic: scan a subtree for nodes in an error (and optionally warning) state and report their paths, types, and messages so an AI agent can self-correct. root (default /obj) scopes the scan (root plus every descendant); a guarded cook is attempted per node so a broken node (e.g. a File SOP pointing at a missing path) surfaces as a captured error, not a raised exception. | 2 optional |
 | `batch` | Run up to 64 tool ops in ONE call to cut per-call latency (e.g. build a node chain in a single round-trip). | `ops` (+1 optional) |
 | `capabilities` | Start here — getting started, how to use this server, an overview of what it can do, orientation and first steps for a new agent. | — |

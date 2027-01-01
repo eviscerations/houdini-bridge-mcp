@@ -340,12 +340,21 @@ def _value_for(param, tool):
     return "smoke"
 
 
+# (tool, param) -> value, for the few params where one value depends on another one or on a live pane.
+# None leaves the param out.
+_EXACT = {
+    ("layout_nodes", "parent"): _GEO_PATH,                # `nodes` (the SOP inside it) must be its child
+}
+
+
 def _synth_params(tool):
     """Type-appropriate minimal params: ALL required + ALL optional params, each a valid value."""
     params = {}
     has_vex = any(p.get("kind") == "VexSnippet" for p in tool.get("params", []))
     for p in tool.get("params", []):
-        params[p["name"]] = _value_for(p, tool)
+        value = _EXACT.get((tool["name"], p["name"]), _value_for(p, tool))
+        if value is not None:
+            params[p["name"]] = value
     # A VexSnippet's companion `outputs` allowlist must contain the attribute the snippet writes.
     if has_vex and "outputs" in params:
         params["outputs"] = _VEX_OUTPUT_ATTR
