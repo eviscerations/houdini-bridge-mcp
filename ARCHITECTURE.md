@@ -59,7 +59,7 @@ See **Runtime mechanisms** below for how arm / hot-reload / working-dir confinem
 - **Hand-rolled MCP stdio server** — newline-delimited JSON-RPC 2.0 over stdin/stdout (no SDK
   dependency). Handles `initialize` / `tools/list` / `tools/call`; STDOUT is reserved for the
   protocol. Exposes the executor's operations as typed MCP tools from a compile-time catalog
-  (`tools.rs`), each tool declaring its `Param`s once so schema + validation + dispatch derive from
+  (`gateway/src/tools/`), each tool declaring its `Param`s once so schema + validation + dispatch derive from
   one declaration. Unit-tested (`#[cfg(test)] mod tests`).
 - **Tabbed launcher GUI** (eframe) — a left-nav app with **Status**, **Working dir**, **Audit log**,
   **Data sources**, and **Settings** tabs, plus an **Armed** status pill (orange when armed). The
@@ -125,7 +125,7 @@ How the two halves arm, stay in sync, and hot-iterate:
 - **Full endpoint set — built.** 1,467 typed, validated tools across the 11 workflow stages, in
   `houdini_executor/handlers/` (one module per stage).
 - **Rust gateway + GUI — built.** Hand-rolled MCP stdio server + compile-time typed catalog
-  (`tools.rs`, unit-tested) + the tabbed eframe launcher (Status / Working dir / Audit log / Data
+  (`gateway/src/tools/`, unit-tested) + the tabbed eframe launcher (Status / Working dir / Audit log / Data
   sources / Settings, Armed pill, Install-package + Auto-arm) + `arm.json` single-source config.
 - **Downloader — implemented.** Trusted-source DEM/3DEP acquisition; design and source whitelist
   settled.

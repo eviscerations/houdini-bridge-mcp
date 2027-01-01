@@ -694,25 +694,6 @@ def frame_selected(params):
     return {"framed": target}
 
 
-@endpoint("layout_nodes")
-def layout_nodes(params):
-    """Auto-arrange a network's children so freshly added nodes don't stack (the Shift+L equivalent).
-    `parent` is the network whose children to lay out (e.g. /obj or /obj/terrain). Returns the parent
-    path and its child count."""
-    parent = resolve_node(params["parent"])
-    if not hasattr(parent, "layoutChildren"):
-        raise ValueError("node %s cannot lay out children" % parent.path())
-    try:
-        parent.layoutChildren()
-    except (hou.OperationFailed, AttributeError, TypeError) as exc:
-        raise ValueError("cannot lay out children of %s: %s" % (parent.path(), exc))
-    try:
-        count = len(parent.children())
-    except Exception:
-        count = 0
-    return {"laid_out": parent.path(), "children": count}
-
-
 @endpoint("viewport_optimize")
 def viewport_optimize(params):
     """Apply heavy-scene viewport levers (display-quality only, no data change). mode:

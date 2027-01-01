@@ -54,7 +54,7 @@ import hou
 from houdini_executor.server import (
     endpoint, confined_path, clamp, child_after, resolve_node, out_context, stage_context,
 )
-from houdini_executor.handlers._parmutil import _try_set
+from houdini_executor.handlers._parmutil import _try_set, stage_prims
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
 
@@ -503,17 +503,15 @@ def _wire(n, idx, path):
 
 
 def _finish_lop(n):
-    """Cook (compute the stage — NOT a save-to-disk) and read back authored prims minus
-    HoudiniLayerInfo; degrade to cooked:false + errors when a required input is missing."""
+    """Cook (compute the stage — NOT a save-to-disk) and read back what this node did
+    to the stage (_parmutil.stage_prims); degrade to cooked:false + errors when a required input is missing."""
     out = {"node": n.path()}
     try:
         n.cook(force=True)
     except Exception:  # noqa: BLE001
         pass
     try:
-        st = n.stage()
-        out["prims"] = [str(p.GetPath()) for p in st.Traverse()
-                        if str(p.GetPath()) != "/HoudiniLayerInfo"]
+        out.update(stage_prims(n))
         out["cooked"] = True
     except Exception:  # noqa: BLE001
         out["cooked"] = False

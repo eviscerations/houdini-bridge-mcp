@@ -62,7 +62,7 @@ def _cop_gen(ntype, name=None):
 
 # ── COP menus (live-probed H21.0.671). All are Normal
 #    menus where set-by-token works (evalAsString returns the token) — set via _str_menu_set. NOTE:
-#    `signature` is a STRING parm (token-stored: mono/vec2/vec3/vec4 or f1/f2/f3/f4), NOT a menu. ──
+#    `signature` is a STRING parm that keeps any token, also a wrong one — set via _set_signature. ──
 _NOISE_TYPE = ("torus", "perlin", "worleyA", "worleyB", "white", "alligator")
 _METRIC = ("euclidean", "manhattan", "chebyshev")
 _RAMP_TYPE = ("horizontal", "vertical", "radial", "concentric")
@@ -85,6 +85,30 @@ _QUANT_METHOD = ("width", "segments")
 _QUANT_ROUND = ("floor", "rint", "ceil", "custom")
 
 
+_SIG_ALIAS = {"mono": "f1", "vec2": "f2", "vec3": "f3", "vec4": "f4"}
+
+
+def _set_signature(node, token):
+    """Set a COP node's layer type. The tools speak mono/vec2/vec3/vec4; most nodes store f1/f2/f3/f4
+    (live-probed H21.0.671). `signature` is a string parm, so a wrong token is stored without an error
+    and the node keeps its old layer type. Translate to the token this node really has; returns False
+    when it has neither."""
+    p = node.parm("signature")
+    if p is None:
+        return False
+    try:
+        known = tuple(p.menuItems())
+    except Exception:  # noqa: BLE001 — no menu on this build: fall through to the short token
+        known = ()
+    token = str(token)
+    for t in (token, _SIG_ALIAS.get(token)):
+        if t is not None and t in known:
+            return _try_set(node, "signature", t)
+    if known:
+        return False
+    return _try_set(node, "signature", _SIG_ALIAS.get(token, token))
+
+
 # ── generators (created in the shared cop_context copnet; cook bare) ──────────────────────────────
 @endpoint("cop_constant")
 def cop_constant(params):
@@ -93,17 +117,17 @@ def cop_constant(params):
     at its resolution (default 1024²). BUILT."""
     n = _cop_gen("constant", params.get("name"))
     if "rgba" in params and len(params["rgba"]) == 4:
-        _try_set(n, "signature", "vec4")
+        _set_signature(n, "vec4")
         for p, v in zip(("f4r", "f4g", "f4b", "f4a"), params["rgba"]):
             _try_set(n, p, float(v))
         sig = "vec4"
     elif "mono" in params:
-        _try_set(n, "signature", "mono")
+        _set_signature(n, "mono")
         _try_set(n, "f1", float(params["mono"]))
         sig = "mono"
     else:
         c = list(params.get("color", [0.0, 0.0, 0.0])) + [0.0, 0.0, 0.0]
-        _try_set(n, "signature", "vec3")
+        _set_signature(n, "vec3")
         for p, v in zip(("f3r", "f3g", "f3b"), c[:3]):
             _try_set(n, p, float(v))
         sig = "vec3"
@@ -1155,7 +1179,7 @@ def cop_channel_join(params):
         wired += 1
     applied = {}
     sig = params.get("signature") or ("vec4" if wired >= 4 else "vec3")
-    applied["signature"] = _try_set(n, "signature", str(sig))
+    applied["signature"] = _set_signature(n, str(sig))
     if "color" in params:
         cv = params["color"]
         cv = list(cv) if isinstance(cv, (list, tuple)) else [float(cv)]
@@ -1311,7 +1335,7 @@ def cop_average(params):
     if "operation" in params:
         applied["operation"] = _str_menu_set(n, "operation", str(params["operation"]), _AVERAGE_OP)
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "inputs_wired": wired, "applied": applied}
 
 
@@ -1394,7 +1418,7 @@ def cop_julia(params):
     n = _cop_gen("julia", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "scale" in params:
         applied["scale"] = _set_tuple(n, "scale", params["scale"])
     if "real" in params:
@@ -1459,7 +1483,7 @@ def cop_crystal_noise(params):
     n = _cop_gen("crystalnoise", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     for key, base in (("amp", "amp"), ("center", "center"), ("contrast", "contrast"),
                       ("jitter", "jitter"), ("element_size", "elementsize")):
         if key in params:
@@ -1492,7 +1516,7 @@ def cop_phasor_noise(params):
     n = _cop_gen("phasornoise", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     for key, base in (("amp", "amp"), ("center", "center"), ("element", "element"),
                       ("wave_bias", "wavebias"), ("blend", "blend")):
         if key in params:
@@ -1563,7 +1587,7 @@ def cop_curvature(params):
     n = child_after(params["input"], "curvature", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "method" in params:
         applied["method"] = _try_set(n, "method", int(clamp(int(params["method"]), 0, 1)))
     if "curvature_type" in params:
@@ -2059,7 +2083,7 @@ def cop_pos_map(params):
         if key in params:
             applied[key] = _try_set(n, base, float(params[key]))
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "applied": applied}
 
 
@@ -2132,7 +2156,7 @@ def cop_fractal_noise_3d(params):
     if "offset" in params:
         applied["offset"] = _set_tuple(n, "off", params["offset"])
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "bias" in params:
         _try_set(n, "post_dobias", True)
         applied["bias"] = _try_set(n, "post_bias", float(params["bias"]))
@@ -2160,7 +2184,7 @@ def cop_worley_noise_3d(params):
     if "offset" in params:
         applied["offset"] = _set_tuple(n, "off", params["offset"])
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "bias" in params:
         _try_set(n, "post_dobias", True)
         applied["bias"] = _try_set(n, "post_bias", float(params["bias"]))
@@ -2195,7 +2219,7 @@ def cop_crystal_noise_3d(params):
     if "offset" in params:
         applied["offset"] = _set_tuple(n, "off", params["offset"])
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "applied": applied}
 
 
@@ -2223,7 +2247,7 @@ def cop_cloud_noise_3d(params):
     if "fold" in params:
         applied["fold"] = _try_set(n, "dofold", bool(params["fold"]))
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "bias" in params:
         _try_set(n, "post_dobias", True)
         applied["bias"] = _try_set(n, "post_bias", float(params["bias"]))
@@ -3244,7 +3268,7 @@ def cop_layer_to_geo(params):
     n = child_after(params["input"], "layertogeo", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "optional" in params:
         applied["optional"] = _try_set(n, "optional", bool(params["optional"]))
     return {"node": n.path(), "applied": applied}
@@ -3364,7 +3388,7 @@ def cop_vdb_posmap(params):
     if "space" in params:
         applied["space"] = _str_menu_set(n, "space", str(params["space"]), _VDB_SPACE)
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "applied": applied}
 
 
@@ -3379,7 +3403,7 @@ def cop_layer_from_vdb(params):
     n.setInput(1, vdb)
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "vdb_wired": n.input(1) is not None, "applied": applied}
 
 
@@ -3398,7 +3422,7 @@ def cop_vdb_from_layer(params):
     n.setInput(1, monoref)
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "ref_wired": n.input(0) is not None, "layer_wired": n.input(1) is not None, "applied": applied}
 
 
@@ -3414,7 +3438,7 @@ def cop_rasterize_volume(params):
     n.setInput(1, dens)
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "convert_depth" in params:
         applied["convert_depth"] = _str_menu_set(n, "convertdepth", str(params["convert_depth"]), _CONVERTDEPTH)
     for key, base in (("density_scale", "densityscale"), ("step_size", "stepsize"),
@@ -3445,7 +3469,7 @@ def cop_integrate_volume(params):
         if key in params:
             applied[key] = _try_set(n, base, float(params[key]))
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "density_wired": n.input(1) is not None, "applied": applied}
 
 
@@ -3515,7 +3539,7 @@ def cop_layer_to_vdb_leafpoints(params):
     if "thickness" in params:
         applied["thickness"] = _try_set(n, "thickness", float(params["thickness"]))
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     return {"node": n.path(), "applied": applied}
 
 
@@ -3564,7 +3588,7 @@ def cop_stamp_point(params):
     _wire_ref(n, 4, resolve_node(params["stamps"]))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "cutout_shape" in params:
         applied["cutout_shape"] = _str_menu_set(n, "cutout_shape", str(params["cutout_shape"]), _STAMP_SHAPE)
     if "attrib_mode" in params:
@@ -3601,7 +3625,7 @@ def cop_curve_scatter(params):
     _wire_ref(n, 11, resolve_node(params["stamps"]))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "distribution_mode" in params:
         applied["distribution_mode"] = _str_menu_set(n, "distributionmode", str(params["distribution_mode"]), _CURVE_DIST)
     if "scale_mode" in params:
@@ -3638,7 +3662,7 @@ def cop_shape_scatter(params):
     n.setInput(11, st)
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "stamp_scaling" in params:
         applied["stamp_scaling"] = _str_menu_set(n, "stampscaling", str(params["stamp_scaling"]), _SHAPE_SCALING)
     if "scale_mode" in params:
@@ -3674,7 +3698,7 @@ def cop_rasterize_layer(params):
     n.setInput(1, src)
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "border" in params:
         applied["border"] = _str_menu_set(n, "border", str(params["border"]), _RL_BORDER)
     if "filter" in params:
@@ -3692,7 +3716,7 @@ def cop_vdb_visualize(params):
     n = child_after(params["input"], "vdbvisualize", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     for key, base in (("density_ramp_mode", "densityrampmode"), ("cd_ramp_mode", "cdrampmode"),
                       ("emit_ramp_mode", "emitrampmode"), ("emit_cd_ramp_mode", "emitcdrampmode")):
         if key in params:
@@ -3712,7 +3736,7 @@ def cop_vdb_visualize_slice(params):
     n = child_after(params["input"], "vdbvisualizeslice", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "plane" in params:
         applied["plane"] = _str_menu_set(n, "plane", str(params["plane"]), _SLICE_PLANE)
     if "vis_mode" in params:
@@ -3734,7 +3758,7 @@ def cop_vdb_visualize_tree(params):
     n = child_after(params["input"], "vdbvisualizetree", params.get("name"))
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "draw_leaf_nodes" in params:
         applied["draw_leaf_nodes"] = _try_set(n, "drawleafnodes", bool(params["draw_leaf_nodes"]))
     if "leaf_mode" in params:
@@ -3992,7 +4016,7 @@ def cop_pyro_buoyancy(params):
     _wire_ref(n, 1, resolve_node(params["temperature"]))  # temperature FloatVDB -> 1
     applied = {"temperature_wired": n.input(1) is not None}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "operation" in params:
         applied["operation"] = _str_menu_set(n, "operation", str(params["operation"]), _PYRO_BUOY_OP)
     if "axis_control_dir" in params:
@@ -4020,7 +4044,7 @@ def cop_pyro_dissipate(params):
     n = child_after(params["input"], "pyro_dissipate", params.get("name"))  # source -> 0
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "dissipation_mode" in params:
         applied["dissipation_mode"] = _str_menu_set(n, "dissipationmode", str(params["dissipation_mode"]), _PYRO_DISS_MODE)
     if "axis_control_dir" in params:
@@ -4048,7 +4072,7 @@ def cop_pyro_disturbance(params):
     n = child_after(params["input"], "pyro_disturbance", params.get("name"))  # velocity -> 0
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "operation" in params:
         applied["operation"] = _str_menu_set(n, "operation", str(params["operation"]), _PYRO_DIST_OP)
     if "mode" in params:
@@ -4074,7 +4098,7 @@ def cop_pyro_turbulence(params):
     n = child_after(params["input"], "pyro_turbulence", params.get("name"))  # velocity -> 0
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "operation" in params:
         applied["operation"] = _str_menu_set(n, "operation", str(params["operation"]), _PYRO_TURB_OP)
     if "axis_control_dir" in params:
@@ -4101,7 +4125,7 @@ def cop_pyro_uniform_force(params):
     n = child_after(params["input"], "pyro_uniformforce", params.get("name"))  # velocity -> 0
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "operation" in params:
         applied["operation"] = _str_menu_set(n, "operation", str(params["operation"]), _PYRO_UF_OP)
     if "axis_control_dir" in params:
@@ -4199,7 +4223,7 @@ def cop_pyro_advect_by_map(params):
         _wire_ref(n, 2, resolve_node(params["rev_map"]))
         applied["rev_map_wired"] = n.input(2) is not None
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "method" in params:
         applied["method"] = _str_menu_set(n, "method", str(params["method"]), _PYRO_ADVECT_METHOD)
     if "sharpen" in params:
@@ -4368,7 +4392,7 @@ def cop_pyro_packed_mipmap(params):
     n = child_after(params["input"], "pyro_packedmipmap", params.get("name"))  # source density -> 0
     applied = {}
     if "signature" in params:
-        applied["signature"] = _try_set(n, "signature", str(params["signature"]))
+        applied["signature"] = _set_signature(n, str(params["signature"]))
     if "max_depth" in params:
         applied["max_depth"] = _try_set(n, "maxdepth", int(clamp(int(params["max_depth"]), 0, 20)))
     return {"node": n.path(), "applied": applied}
@@ -4934,6 +4958,11 @@ def cop_file(params):
     if "filename" in params:
         safe = confined_path(str(params["filename"]))  # RAISES on escape
         applied["filename"] = _try_set(n, "filename", safe)
+    # the node delivers no layer until its list of AOVs has an entry, and the entry needs a name:
+    # "C" is the colour plane (the only one in a PNG/JPG, the main one in an EXR)
+    if n.parm("aovs") is not None and n.parm("aovs").eval() == 0:
+        _try_set(n, "aovs", 1)
+        _try_set(n, "aov1", "C")
     return {"node": n.path(), "applied": applied}
 
 

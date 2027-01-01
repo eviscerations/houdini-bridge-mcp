@@ -15,6 +15,7 @@ from houdini_executor.handlers import (  # noqa: F401
     analysis,
     weather,
     scene,
+    netlayout,
     usd,
     attrib,
     attribops,

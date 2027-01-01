@@ -1,6 +1,6 @@
 //! The MCP stdio server — the SOLE entry point for the AI client. This is where the security
 //! boundary is enforced on the way IN:
-//!   - exposes only the fixed, typed endpoint set as MCP tools (schemas from `tools.rs`);
+//!   - exposes only the fixed, typed endpoint set as MCP tools (schemas from `tools/`);
 //!   - validates every param (numeric clamps, enums, path allowlists) before it can reach the
 //!     executor — via `ToolDef::validate`;
 //!   - confines every filesystem path to the configured working directory (`realpath`);

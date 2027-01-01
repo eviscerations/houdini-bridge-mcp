@@ -92,7 +92,7 @@ try:
 except Exception as e:  # noqa: BLE001
     chk("still accepts a normal in-dir path (raised %r)" % e, False)
 
-# 6. Houdini variables in a path. The same lists are in gateway/src/tools.rs.
+# 6. Houdini variables in a path. The same lists are in gateway/src/tools/tests.rs.
 def refused(fn, *args, error=(PermissionError, ValueError)):
     try:
         fn(*args)

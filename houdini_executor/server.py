@@ -147,7 +147,7 @@ _STEP_UP = re.compile(r"""(?:^|[\s"',;|/])\.\.(?:[\s"',;|/]|$)""")
 
 def _check_variables(parts):
     """Refuse any `$` in the path `parts` that is not an allowed variable. The gateway has the same rule
-    (`check_variables` in tools.rs): keep the two the same."""
+    (`check_variables` in tools/schema.rs): keep the two the same."""
     for i, part in enumerate(parts):
         if "$" not in part:
             continue
@@ -704,7 +704,7 @@ def _read_network(params):
 
 # NOT decorated with @endpoint at import time — DEV-ONLY. arm() registers it into _REGISTRY only when
 # DEV_RELOAD is true (arm.json "dev_reload"), so a release executor never exposes it (release hardening
-# [#138]). It is also absent from the gateway's tools.rs catalog, so the AI/MCP path could never reach
+# [#138]). It is also absent from the gateway's tools/ catalog, so the AI/MCP path could never reach
 # it regardless; this gate additionally closes it on the authed-loopback surface for a shipped build.
 def _reload(params):
     """Hot-reload every handler module so code fixes take effect WITHOUT restarting Houdini.
@@ -895,7 +895,7 @@ def teardown():
 def _teardown_ep(params):
     """Operator-only disarm — the GUI's "Tear down" control. This is a CONTROL-PLANE endpoint,
     reachable only by an authed loopback caller (the GUI, via X-HMCP-Token); it is deliberately
-    NOT in the gateway's `tools.rs` catalog, so the AI's MCP path can never invoke it (the gateway
+    NOT in the gateway's `tools/` catalog, so the AI's MCP path can never invoke it (the gateway
     rejects any tools/call whose name isn't in the typed catalog). "teardown" also carries none of
     the `_BANNED_ENDPOINT_TOKENS`, so it doesn't trip the data-only guard.
 

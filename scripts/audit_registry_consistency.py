@@ -4,7 +4,7 @@ makes the _SECURITY_AUDIT.md invariant runnable). Run under hython (needs `hou` 
     hython scripts/audit_registry_consistency.py            # audit the SHIPPED surface
     hython scripts/audit_registry_consistency.py --dev      # allow the dev-only 'reload' endpoint
 
-The gateway's tools.rs catalog is the AI-facing allowlist; the Python _REGISTRY is what an authed
+The gateway's tools/ catalog is the AI-facing allowlist; the Python _REGISTRY is what an authed
 loopback caller actually reaches. Three invariants, all fail the build (exit 1) when violated:
 
   1. NO catalog tool lacks a handler   (catalog - registry - gateway_native)  -> broken MCP tool
@@ -27,7 +27,7 @@ DEV = "--dev" in sys.argv
 # Kept in sync with the dispatch chain in gateway/src/gateway.rs.
 GATEWAY_NATIVE = {"acquire_terrain", "acquire_model", "node_reference", "vex_reference", "recipe_reference", "capabilities", "batch"}
 
-# Endpoints intentionally present in _REGISTRY but deliberately OFF the tools.rs catalog (control-plane,
+# Endpoints intentionally present in _REGISTRY but deliberately OFF the tools/ catalog (control-plane,
 # reachable only by the authed loopback GUI, never by the AI/MCP path). "reload" is dev-only and is not
 # registered at all unless dev_reload is set (so it is absent from a shipped audit).
 CONTROL_PLANE = {"teardown"}
@@ -67,10 +67,10 @@ def report(label, items, hint):
         print("OK    %s" % label)
 
 report("no catalog tool missing a handler", missing_handler,
-       "a tools.rs entry has no @endpoint -> MCP tools/call would fail; add the handler or remove the ToolDef")
+       "a tools/ entry has no @endpoint -> MCP tools/call would fail; add the handler or remove the ToolDef")
 report("no off-catalog reachable endpoint", off_catalog,
        "an endpoint the loopback port exposes is neither a typed tool nor a known control-plane op; "
-       "add it to tools.rs, add it to CONTROL_PLANE with justification, or remove it")
+       "add it to gateway/src/tools/, add it to CONTROL_PLANE with justification, or remove it")
 report("no RCE-shaped endpoint name", rce,
        "an endpoint name carries a banned token (%s) -> data-only boundary violation" % (banned,))
 

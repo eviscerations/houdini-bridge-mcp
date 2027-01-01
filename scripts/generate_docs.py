@@ -2,7 +2,7 @@
 """Offline doc generator for houdini-bridge-mcp.
 
 Single source of truth = `reference/catalog.json`, the typed tool catalog dumped
-straight from the Rust security boundary (`gateway/src/tools.rs`) by
+straight from the Rust security boundary (`gateway/src/tools/`) by
 `cargo test emit_catalog_json`. This script never re-parses the .rs; it consumes
 that authoritative JSON, so every doc it emits is provably whatever the compiled
 boundary contains.
@@ -138,7 +138,7 @@ def gen_params(data: dict) -> str:
     out.append(GEN_WARNING)
     out.append("")
     out.append(
-        "**Exact param reference, generated from `gateway/src/tools.rs` (the typed catalog / "
+        "**Exact param reference, generated from `gateway/src/tools/` (the typed catalog / "
         "security boundary) via `reference/catalog.json`.** Param names, types, required/optional, "
         "ranges, and enum tokens are exactly as declared — pass them verbatim over MCP."
     )

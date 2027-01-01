@@ -32,7 +32,7 @@ geometrysequence) are NOT wrapped here. There is no filesystem or code-execution
 from houdini_executor.server import (
     endpoint, resolve_node, clamp, stage_context,
 )
-from houdini_executor.handlers._parmutil import _try_set
+from houdini_executor.handlers._parmutil import _try_set, stage_prims
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 from houdini_executor.handlers.parms import reject_folder_step
 
@@ -139,19 +139,17 @@ def _as_list(v):
 
 
 def _finish(n):
-    """Cook, then read the authored prims back off the stage (proof-of-cook), minus HoudiniLayerInfo.
+    """Cook, then read back what this node did to the stage (proof-of-cook; see _parmutil.stage_prims).
     A USD stage is built incrementally — a node still missing a required input legitimately fails to
     cook; both n.cook() and n.stage() can raise, so BOTH are guarded → return cooked:false + errors
-    rather than crashing the caller. (Reused unchanged from usd_author.py::_finish.)"""
+    rather than crashing the caller. (Same as usd_author.py::_finish.)"""
     out = {"node": n.path()}
     try:
         n.cook(force=True)
     except Exception:  # noqa: BLE001 — cook failure (e.g. missing input) surfaced via errors below
         pass
     try:
-        st = n.stage()
-        out["prims"] = [str(p.GetPath()) for p in st.Traverse()
-                        if str(p.GetPath()) != "/HoudiniLayerInfo"]
+        out.update(stage_prims(n))
         out["cooked"] = True
     except Exception:  # noqa: BLE001 — node built but stage didn't cook (missing input)
         out["cooked"] = False
@@ -437,15 +435,18 @@ _GEOMLIGHT = [
      ["materialGlowTintsLight", "independent", "noMaterialResponse"]),
     ("volumelightAPI_materialSyncMode", "volumelightAPI_materialSyncMode", "ms",
      ["materialGlowTintsLight", "independent", "noMaterialResponse"]),
-    ("intensity", "lightAPI_intensity", "f", (0.0, 1.0e6)),
-    ("exposure", "lightAPI_exposure", "f", (-20.0, 20.0)),
-    ("color", "lightAPI_color", "fv", _COLOR),
-    ("enable_temperature", "lightAPI_enableColorTemperature", "b", None),
-    ("temperature", "lightAPI_colorTemperature", "f", (500.0, 100000.0)),
-    ("normalize", "lightAPI_normalize", "b", None),
-    ("diffuse", "lightAPI_diffuse", "f", _RESP),
-    ("specular", "lightAPI_specular", "f", _RESP),
+    ("intensity", "intensity", "f", (0.0, 1.0e6)),
+    ("exposure", "exposure", "f", (-20.0, 20.0)),
+    ("color", "color", "fv", _COLOR),
+    ("enable_temperature", "enableColorTemperature", "b", None),
+    ("temperature", "colorTemperature", "f", (500.0, 100000.0)),
+    ("normalize", "normalize", "b", None),
+    ("diffuse", "diffuse", "f", _RESP),
+    ("specular", "specular", "f", _RESP),
 ]
+# the node has one set of light parms per API schema, and reads only the set of the chosen schema
+_GEOMLIGHT_PREFIX = {"LightAPI": "lightAPI_", "MeshLightAPI": "meshlightAPI_",
+                     "VolumeLightAPI": "volumelightAPI_"}
 
 
 @endpoint("usd_light_geometry")
@@ -453,12 +454,19 @@ def usd_light_geometry(params):
     """Turn matched geometry into an emissive area light (geometrylight LOP). primpattern = the geo
     prim(s) to light-ify; apischema (LightAPI|MeshLightAPI|VolumeLightAPI) + the matching
     materialSyncMode; intensity, exposure, color=[r,g,b] (0..1), enable_temperature + temperature,
-    normalize, diffuse, specular. These attrs are PLAIN `lightAPI_*` parms (set directly). Generator;
-    `input` (opt) = Input Stage."""
+    normalize, diffuse, specular. These attrs are PLAIN parms with the prefix of the chosen schema
+    (`lightAPI_*`, `meshlightAPI_*` or `volumelightAPI_*`; set directly, with their `_control` on
+    'set'). Generator; `input` (opt) = Input Stage."""
     n = _stage_node("geometrylight", params.get("name"), params.get("input"))
     if params.get("primpattern"):
         _try_set(n, "primpattern", str(params["primpattern"]))
-    _apply(n, params, _GEOMLIGHT)
+    prefix = _GEOMLIGHT_PREFIX.get(str(params.get("apischema", "LightAPI")), "lightAPI_")
+    spec = [r if r[1] in ("apischema",) or r[1].endswith("materialSyncMode")
+            else (r[0], prefix + r[1], r[2], r[3]) for r in _GEOMLIGHT]
+    for key, parm, _kind, _extra in spec:
+        if key in params:
+            _try_set(n, parm + "_control", "set")   # normalize/diffuse/specular start on 'none'
+    _apply(n, params, spec)
     return _finish(n)
 
 

@@ -1207,6 +1207,9 @@ class MockNode(object):
     def position(self):
         return MockVector(0.0, 0.0)
 
+    def size(self):
+        return MockVector(1.0, 0.3)
+
     def layoutChildren(self, *a, **k):
         pass
 

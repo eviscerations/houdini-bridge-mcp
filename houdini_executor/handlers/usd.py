@@ -384,6 +384,8 @@ def karma_render_settings(params):
     # ── NEW: quality / ray limits ──
     if "pathtraced_samples" in params:
         _try_set(rs, "pathtracedsamples", int(clamp(int(params["pathtraced_samples"]), 1, 256)))
+        # the node starts in "Variance", where the path-traced count is not read
+        _try_set(rs, "convergence_mode", "Path Traced")
     if "diffuse_limit" in params:
         _try_set(rs, "diffuselimit", clamp(float(params["diffuse_limit"]), 0.0, 32.0))
     if "reflect_limit" in params:

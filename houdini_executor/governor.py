@@ -249,6 +249,15 @@ def governor_gate(op_label):
     return status
 
 
+def _brief(status):
+    """The envelope as one handler answer carries it. With room to spare that is the band and the free
+    memory; the full report (totals, every GPU, guidance) goes along only when it asks for something:
+    caution, critical, or telemetry that could not be read. `mem` always has all of it."""
+    if status.get("band") != "ok" or "vram_avail_gb" not in status:
+        return status
+    return {k: status[k] for k in ("band", "vram_avail_gb", "ram_avail_gb") if k in status}
+
+
 def advise(result, node=None):
     """Enrich a handler's result dict IN PLACE (and return it): attach the live envelope, and — if
     `node` is given and a cooked geometry is cheaply available — a best-effort geo_cost.
@@ -261,7 +270,7 @@ def advise(result, node=None):
     try:
         if not isinstance(result, dict):
             return result
-        result["envelope"] = envelope_status()
+        result["envelope"] = _brief(envelope_status())
         if node is not None:
             try:
                 # geometry() on a SOP returns the last cooked geo; the handler already cooked it, so
@@ -458,6 +467,12 @@ def _selftest():
     try:
         r = advise({"node": "/obj/x"}, node=None)
         check("envelope" in r, "advise must attach envelope")
+        full = {"band": "ok", "guidance": "g", "vram_avail_gb": 9.0, "ram_avail_gb": 30.0, "gpus": []}
+        check(_brief(full) == {"band": "ok", "vram_avail_gb": 9.0, "ram_avail_gb": 30.0},
+              "an ok envelope must be brief")
+        for band in ("caution", "critical", "unknown"):
+            check(_brief(dict(full, band=band)) == dict(full, band=band), "%s must keep the full report" % band)
+        check("guidance" in _brief({"band": "ok", "guidance": "g"}), "unread VRAM must keep the full report")
     except Exception as e:  # noqa: BLE001
         fails.append("advise raised: %s" % e)
     try:

@@ -1740,7 +1740,7 @@ curl.exe http://127.0.0.1:8765/health -H "X-HMCP-Token: <your-token>"
 | `save_scene` | Houdiniシーン全体（すべてのノードとネットワーク）を、作業ディレクトリに制限したうえで、ディスク上の.hip / .hipnc / .hiplcプロジェクトファイルに保存 / 書き込みます — 「作業を保存する」/ セッションをスナップショットする操作。 | `path` |
 | `select_node` | ノードを選択し（それまでの選択をすべて解除）、カレントノードにします。 | `node` (+1 optional) |
 | `frame_selected` | Scene Viewerをノードに合わせてフレーミングします — Shift+Hの「home selected」に相当し、frame-allが役に立たないスケール混在のシーンで正確なフレーミングを行います。 | 1 optional |
-| `layout_nodes` | 新しく追加したノードが重ならないように、ネットワークの子ノードを自動整列します — Shift+Lに相当。 | `parent` |
+| `layout_nodes` | 新しく追加したノードが重ならないように、ネットワークの子ノードを自動整列します — Shift+Lに相当。Layoutメニューの残りの機能（一部のノードのみ、方向の指定、一列に整列、均等配置）にも対応しています。 | `parent` (+4 optional) |
 | `find_error_nodes` | 読み取り専用の診断：サブツリーをスキャンしてエラー（およびオプションで警告）状態のノードを探し、AIエージェントが自己修正できるようにそのパス、タイプ、メッセージを報告します。root（デフォルト/obj）がスキャンの範囲を定めます（root自身とそのすべての子孫）。ノードごとにガード付きのクックが試みられるため、壊れたノード（例：存在しないパスを指すFile SOP）は、例外の送出ではなく捕捉されたエラーとして表面化します。 | 2 optional |
 | `batch` | 呼び出しごとのレイテンシを削減するため、最大64のツールオペレーションを1回の呼び出しで実行します（例：1回のラウンドトリップでノードチェーンを構築）。 | `ops` (+1 optional) |
 | `capabilities` | ここから始めてください — はじめに、本サーバーの使い方、できることの概要、新しいエージェント向けのオリエンテーションと最初のステップ。 | — |
@@ -1766,9 +1766,9 @@ curl.exe http://127.0.0.1:8765/health -H "X-HMCP-Token: <your-token>"
 | `switch_desktop` | デスクトップ（ワークスペース / 保存済みのペインレイアウト — Build、Animate、Solaris、…）を名前で切り替え / アクティブ化します。 | `desktop` |
 | `pane_focus_node` | パスベースのペイン（parm \| network \| scene）をノードにジャンプ / ナビゲート / 向けます（クイックナビ） — それをペインのカレントノードにします。networkの場合、ノード自身のネットワークにダイブすることもできます。 | `node` (+2 optional) |
 | `pane_pin` | パスベースのペインをピン留め / ピン解除（またはそのリンクグループを設定）して、選択の追従を停止させます — parm/network/sceneペインをカレントノードで固定します。 | 3 optional |
-| `pane_tab` | ペインのタブをタイプ別に開く / 作成 / 閉じる / 切り替え / 複製 / タイプ変更します（データ専用） — Network Editor / Parameters / Spreadsheet / Detailsのタブを追加する、閉じる、カレントにする。op=queryは有効なpaneTabTypeトークンと現在のタブを一覧します（ペインのID/タイプを発見するため最初に実行）。create/set_type/current/clone/closeはターゲットペインに作用します。 | 3 optional |
+| `pane_tab` | ペインのタブをタイプ別に開く / 作成 / 閉じる / 切り替え / 複製 / タイプ変更します（データ専用） — Network Editor / Parameters / Spreadsheet / Detailsのタブを追加する、閉じる、カレントにする。op=floatは複数のタブを持てる新しいフローティングパネル（Alt+Shift+Wのウィンドウ）を開きます。op=queryは有効なpaneTabTypeトークンと現在のタブを一覧します（ペインのID/タイプを発見するため最初に実行）。create/set_type/current/clone/closeはターゲットペインに作用します。 | 4 optional |
 | `pane_layout` | 現在のデスクトップのペインレイアウトを分割 / 最大化 / 復元 / 整列します（可逆的なセッションUI） — ペインを水平または垂直に分割する、最大化する、復元する。 | `op` (+1 optional) |
-| `network_navigate` | Network Editorをノードグラフの中でナビゲート / ジャンプ / ダイブします — ネットワークにダイブする（path）、ノードを選択してカレントにする（current_node）、および/または選択をフレーミングする（frame）。 | 3 optional |
+| `network_navigate` | Network Editorをノードグラフの中でナビゲート / ジャンプ / ダイブします — ネットワークにダイブする（path）、ノードを選択してカレントにする（current_node）、および/または選択をフレーミングする（frame）。 | 4 optional |
 | `hotkey_reference` | hou.hotkeysから読み取る、読み取り専用のデフォルトホットキー / キーボードショートカットマップリーダー（vex_reference/node_referenceの姉妹） — キーボードショートカットを検索 / 探します：context → command → 割り当てキー + 人間向けラベルを、オプションの検索フィルターまたはカテゴリーモードとともに示します。 | 5 optional |
 | `set_node_flags` | 1つのノードのノードフラグを設定 / 切り替えます — display、render、template、bypass、lock、soft-lock、highlight、debug、visible、xray、display-comment、descriptive-name — setGenericFlagを介して行います。 | `node` (+13 optional) |
 | `node_organize` | ネットワーク内の1つのノードを整理 / 整頓 / 配置 / ラベル付け / 色分けします — その色、ノードのシェイプ、コメント（表示専用テキスト）、名前（リネーム）、ネットワーク上の位置を設定します。 | `node` (+6 optional) |
@@ -1804,7 +1804,7 @@ curl.exe http://127.0.0.1:8765/health -H "X-HMCP-Token: <your-token>"
 | `batch_export` | `input`ジオメトリをパーティションに分割し、パーティションごとに制限されたファイルを1つ書き込みます — TDから繰り返し寄せられる要望の第1位（「これをgroup/name/attributeで分割して各ピースをエクスポートして」）。split_by=name（デフォルト）は`name`プリミティブアトリビュートの異なる値ごとに1ファイルを書き込みます。split_by=groupはprimitive/pointグループごとに1ファイルを書き込みます。split_by=attributeは`attribute`で指定したpoint/primアトリビュートの異なる値ごとに1ファイルを書き込みます。 | `input` (+7 optional) |
 | `export_pointcloud` | ポイントクラウド / ジオメトリを作業ディレクトリ内のPLYにエクスポートします — import_pointcloud/las_import経由で取り込んだクラウドの出口。 | `input`, `output` (+2 optional) |
 | `export_alembic` | SOPをAlembic .abcにエクスポートします（/outの`alembic` ROP。書き込みを実行します） — アニメーション / デフォームするジオメトリをMaya/Nuke/Blender/UEに渡すための標準的な交換形式。frames=[start,end]は単一の.abcにアニメーション付きキャッシュを書き込みます。静的フレームの場合は省略します。format ogawa（モダン、より高速、より小さい — 推奨）\| hdf5（レガシー）\| default。 | `input`, `output` (+3 optional) |
-| `capture_ui` | 稼働中のHoudiniインターフェースをスクリーンショット / 閲覧 / 読み取ります。要求に応じて単一のペインに限定します。 | 5 optional |
+| `capture_ui` | 稼働中のHoudiniインターフェースをスクリーンショット / 閲覧 / 読み取ります。要求に応じて単一のペインに限定します。 | 6 optional |
 | `snapshot` | 3Dの結果を閲覧/スクリーンショットします — ビューポート/カメラの単一のOpenGL PNGをツール結果にインラインで返します（image->3D検証のためのエージェントの目）。 | 6 optional |
 | `niagara` | SideFX Labs Niagara — 入ってくるパーティクル/ポイント（`input`、input 0）をUnrealのNiagaraシステム向けにパッケージするワイヤー接続のみ（構築はするが実行はユーザーが行う）のエクスポーターSOP。 | `input` (+8 optional) |
 | `pcg_export` | SideFX Labs PCG Export — 入ってくるインスタンスポイント（`input`、input 0）をUnrealのPCGフレームワーク向けにパッケージするワイヤー接続のみ（構築はするが実行はユーザーが行う）のエクスポーターSOP。 | `input` (+7 optional) |

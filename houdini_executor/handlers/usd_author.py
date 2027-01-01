@@ -21,7 +21,7 @@ There is no filesystem or code-execution surface reachable through this lane. Fi
 from houdini_executor.server import (
     endpoint, resolve_node, clamp, stage_context,
 )
-from houdini_executor.handlers._parmutil import _try_set
+from houdini_executor.handlers._parmutil import _try_set, stage_prims
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
 
@@ -128,7 +128,7 @@ def _as_list(v):
 
 
 def _finish(n):
-    """Cook, then read the authored prims back off the stage (proof-of-cook), minus HoudiniLayerInfo.
+    """Cook, then read back what this node did to the stage (proof-of-cook; see _parmutil.stage_prims).
     A USD stage is built incrementally — a node still missing a required input (instancer needs
     prototypes, componentmaterial needs materials) legitimately fails to cook; both n.cook() and
     n.stage() can raise hou.OperationFailed, so BOTH are guarded → return cooked:false + errors rather
@@ -139,9 +139,7 @@ def _finish(n):
     except Exception:  # noqa: BLE001 — cook failure (e.g. missing input) surfaced via errors below
         pass
     try:
-        st = n.stage()
-        out["prims"] = [str(p.GetPath()) for p in st.Traverse()
-                        if str(p.GetPath()) != "/HoudiniLayerInfo"]
+        out.update(stage_prims(n))
         out["cooked"] = True
     except Exception:  # noqa: BLE001 — node built but stage didn't cook (missing input)
         out["cooked"] = False

@@ -13,6 +13,7 @@ from houdini_executor.server import (
     endpoint, confined_path, resolve_node, out_context, clamp, WORKING_DIR, _reject_backticks,
 )
 from houdini_executor.handlers._parmutil import _try_set
+from houdini_executor.handlers._winpix import draw_menus, window_pixels
 
 
 
@@ -468,9 +469,7 @@ def snapshot(params):
                     pass
         mode = "opengl_rop"
     else:
-        sv = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
-        if sv is None:
-            raise ValueError("no scene viewer open (supply a 'camera' for the ROP path instead)")
+        sv = _viewer_in_front()
         vp = sv.curViewport()
         if params.get("frame_view"):
             vp.frameAll()
@@ -555,8 +554,48 @@ def _qt_gui():
         return QtGui
 
 
-def _pane_screen_rect(panel):
-    """Resolve the requested pane to its on-screen rectangle via the documented H21 accessor
+def _floating_panel(name):
+    """The open floating panel of that name, or a clear error that lists the open ones."""
+    panels = list(hou.ui.floatingPanels())
+    for fp in panels:
+        if fp.name() == name:
+            return fp
+    raise ValueError("no floating panel named %r (open: %s)" % (name, [fp.name() for fp in panels]))
+
+
+def _pane_tab_of(panel, fp=None):
+    """The pane tab that shows `panel`: in the floating panel `fp` when given, else in any window. A tab in
+    front wins over one behind another tab, and the main window over a floating panel."""
+    ptype = _pane_tab_types().get(panel)
+    if ptype is None:
+        return None
+    try:
+        tabs = [t for t in (fp or hou.ui).paneTabs() if t.type() == ptype]
+        return min(tabs, default=None, key=lambda t: (not t.isCurrentTab(), t.floatingPanel() is not None))
+    except Exception:  # noqa: BLE001 — no such tab: the caller falls back to the whole window
+        return None
+
+
+def _front_hint(tab):
+    return ("bring it to the front with pane_tab(op='current', tab='%s'), or pane_layout(op='restore') when "
+            "another pane is maximized" % tab.name())
+
+
+def _viewer_in_front(fp=None):
+    """A Scene Viewer that is really on show. Houdini cannot picture one behind another tab or a maximized
+    pane: it writes no file and opens a "Failed" box that a person has to click away."""
+    sv = _pane_tab_of("viewport", fp)
+    if sv is None:
+        raise ValueError("no Scene Viewer open%s; open one (pane_tab), or use snapshot(camera=...) for a GL "
+                         "render" % (" in " + fp.name() if fp is not None else ""))
+    if not sv.isCurrentTab():
+        raise ValueError("the 3D view is not in front, so there is nothing to picture: %s; or use "
+                         "snapshot(camera=...) for a GL render" % _front_hint(sv))
+    return sv
+
+
+def _pane_screen_rect(tab):
+    """Resolve the requested pane tab to its on-screen rectangle via the documented H21 accessor
     hou.PaneTab.qtScreenGeometry() -> QRect (top-left in SCREEN coordinates). This is the robust
     route: it exists on EVERY pane tab (base PaneTab), needs no Qt-widget-tree walking, and is
     multi-monitor correct (screen coords). Returns (x, y, w, h) in logical screen pixels, or None if
@@ -567,13 +606,6 @@ def _pane_screen_rect(panel):
     (PaneTab exposes qtScreenGeometry/qtParentWindow, not qtWidget), AND built its pane map with
     hou.paneTabType.Parameter, which is not a real member (it is `Parm`) — so map construction itself
     raised and pane isolation silently degraded to the whole window for EVERY panel."""
-    ptype = _pane_tab_types().get(panel)
-    if ptype is None:
-        return None
-    try:
-        tab = hou.ui.paneTabOfType(ptype)
-    except Exception:
-        tab = None
     if tab is None:
         return None
     try:
@@ -659,16 +691,20 @@ def capture_ui(params):
       * panel='viewport' -> renders Houdini's own GL viewport buffer (a single-frame flipbook, the same
         engine `snapshot` uses) — the real 3D scene regardless of what window is in front. Needs a Scene
         Viewer open. Frame it first (frame_selected / home_view), or pass frame_view=true to frame-all.
-      * panel='network' | 'parameters' | 'spreadsheet' | 'window' (default 'window') -> grabs the Houdini
-        window's OWN painted content (QWidget.grab), cropped to the pane. UI panes render exactly; the
-        3D-viewport region INSIDE these grabs is blank (Qt cannot grab a native GL child) — so use
-        panel='viewport' to see the 3D. A pane that isn't open falls back to the whole window (reported
-        back in `panel`, which then reads 'window' not the request).
+      * panel='network' | 'parameters' | 'spreadsheet' | 'window' (default 'window') -> the Houdini
+        window's OWN content, cropped to the pane: on Windows as the system composed that one window
+        (_winpix.window_pixels; GL panes included), elsewhere QWidget.grab, whose GL regions (3D viewport,
+        network editor) can be blank — use panel='viewport' to see the 3D there; `gl_blank` in the
+        return says so. A pane that isn't open falls back to the whole window (reported back in `panel`,
+        which then reads 'window' not the request).
 
     Sizing — so a real-display capture INLINES instead of hard-erroring on the ~1 MB image cap:
       resx / resy   : optional max width / height in pixels; the grab is downscaled to FIT within them
                       (aspect preserved; never upscaled).
       max_dimension : optional cap on the long edge (pixels); a convenient single-number downscale.
+      floating_panel: optional name of an open floating panel (pane_tab op=float returns it): the picture
+                      is of that window instead of the main one, whole or cropped to `panel`.
+    A menu that is open over the window is in the picture too (every panel except viewport).
     Regardless of those, the encoded file is AUTO-DOWNSCALED/RECOMPRESSED (PNG -> JPEG, shrinking) when
     it would exceed the inline budget, so a smaller image is always returned rather than an error.
     Returns {path, panel, requested, width, height, res:[w,h], format, bytes, downscaled} -- `downscaled`
@@ -678,16 +714,14 @@ def capture_ui(params):
     mw = hou.ui.mainQtWindow()
     if mw is None:
         raise RuntimeError("no Houdini main window (is this an interactive session?)")
+    fp = _floating_panel(str(params["floating_panel"])) if params.get("floating_panel") else None
 
-    used_panel = panel
+    used_panel, gl_blank, note, menus = panel, False, None, 0
     if panel == "viewport":
         # Houdini's OWN GL buffer — a single-frame flipbook, the same engine as `snapshot`. This renders
         # the 3D scene from Houdini's GL context, so it is occlusion-immune and can NEVER contain another
         # window's pixels (unlike a screen grab). A screen crop was the old privacy leak.
-        sv = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
-        if sv is None:
-            raise ValueError("no Scene Viewer open to capture the 3D viewport; open one, or use "
-                             "snapshot(camera=...) for a GL render")
+        sv = _viewer_in_front(fp)
         vp = sv.curViewport()
         if params.get("frame_view"):
             try:
@@ -696,6 +730,8 @@ def capture_ui(params):
                 pass
         gl_png = confined_path(
             os.path.join(WORKING_DIR, "capture_viewport_f%04d.png" % int(hou.frame()))).replace("\\", "/")
+        if os.path.isfile(gl_png):
+            os.remove(gl_png)             # the last capture of this frame must not pass for a new one
         fb = sv.flipbookSettings().stash()
         fb.frameRange((hou.frame(), hou.frame()))
         if params.get("resx") and params.get("resy"):
@@ -710,15 +746,28 @@ def capture_ui(params):
         if pix.isNull():
             raise ValueError("viewport GL capture could not be read back")
     else:
-        # The Houdini window's OWN painted content. QWidget.grab() re-renders the widget tree offscreen
-        # from its own paint — occlusion-IMMUNE, and by construction it can never contain another
-        # application's pixels (no screen is read). GL-viewport regions render blank here; that is why
-        # panel='viewport' takes the GL path above.
-        pix = mw.grab()
+        # The Houdini window's OWN content, by either route occlusion-IMMUNE: by construction neither can
+        # contain another application's pixels (no screen is read). QWidget.grab() re-renders the widget
+        # tree from its own paint and leaves GL regions blank, hence the first route on Windows.
+        tab = _pane_tab_of(panel, fp)
+        try:                              # a pane can live in a floating panel: then that is its window
+            own = fp.qtParentWindow() if fp is not None else tab.qtParentWindow() if tab else None
+        except Exception:  # noqa: BLE001
+            own = None
+        if fp is not None and own is None:
+            raise RuntimeError("floating panel %s has no window to picture" % fp.name())
+        mw = own or mw
+        pix = window_pixels(mw)
+        if pix is None:
+            pix, gl_blank = mw.grab(), True
         if pix is None or pix.isNull() or pix.width() == 0:
             raise RuntimeError("could not grab the Houdini window content")
+        menus = draw_menus(mw, pix)
+        if tab is not None and not tab.isCurrentTab():   # its place shows another tab: not a picture of it
+            note = "the %s pane is not in front, this is the whole window; %s" % (panel, _front_hint(tab))
+            tab = None
         if panel != "window":
-            r = _pane_screen_rect(panel)      # (px,py,pw,ph) in screen coords, or None if pane not open
+            r = _pane_screen_rect(tab)        # (px,py,pw,ph) in screen coords, or None if pane not open
             if r is not None:
                 px, py, pw, ph = r
                 wtl = mw.mapToGlobal(mw.rect().topLeft())   # window top-left in screen coords
@@ -751,9 +800,19 @@ def capture_ui(params):
 
     base = os.path.join(WORKING_DIR, "capture_%s_f%04d" % (used_panel, int(hou.frame())))
     path, fmt, auto_down, w, h, nbytes = _save_capture(pix, base)
-    return {"path": path, "panel": used_panel, "requested": panel,
-            "width": w, "height": h, "res": [w, h], "format": fmt,
-            "bytes": nbytes, "downscaled": bool(auto_down or req_scaled)}
+    out = {"path": path, "panel": used_panel, "requested": panel,
+           "width": w, "height": h, "res": [w, h], "format": fmt,
+           "bytes": nbytes, "downscaled": bool(auto_down or req_scaled)}
+    if fp is not None:
+        out["floating_panel"] = fp.name()
+    if menus:
+        out["open_menus"] = menus
+    if note:
+        out["note"] = note
+    if gl_blank:
+        out["gl_blank"] = ("the network editor and 3D view may be empty in this picture (Houdini has not drawn "
+                           "its window yet, it is minimised, or this is not Windows); panel='viewport' still works")
+    return out
 
 
 # ── define_hda (package a network into a reusable digital asset; EXPORT-CONFINED) ────────────────────
