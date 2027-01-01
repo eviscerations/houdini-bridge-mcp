@@ -55,3 +55,40 @@ def _try_set_tuple(node, parm, values):
         return True
     except Exception:
         return False
+
+
+# ── USD stage readback ───────────────────────────────────────────────────────────────────────────
+STAGE_PRIMS_MAX = 40
+
+
+def stage_prims(n):
+    """What this LOP did to the stage: `prims` = the prims it changed or added (at most
+    STAGE_PRIMS_MAX, `prims_more` says how many were left out), `prim_count` = all prims on its stage.
+
+    A stage grows with every LOP, so answering with the whole list costs more on every call and hides
+    the one prim the call was about. A node that touched nothing it can name (a pattern that matched
+    nothing, a pass-through) says so with `changed: false` and lists the stage's top-level prims.
+    Raises hou.OperationFailed when the node does not cook; callers guard."""
+    def paths(stage):
+        return [q for q in (str(p.GetPath()) for p in stage.Traverse()) if q != "/HoudiniLayerInfo"]
+
+    now = paths(n.stage())
+    here = set(now)
+    hit = {q for q in (str(p) for p in n.lastModifiedPrims()) if q in here}
+    src = n.inputs()
+    if src and src[0] is not None:
+        try:
+            hit |= here - set(paths(src[0].stage()))
+        except Exception:  # noqa: BLE001 — an input that does not cook only costs the comparison
+            pass
+    elif not hit:
+        hit = here
+    out = {"prim_count": len(now)}
+    if not hit:
+        out["changed"] = False
+        hit = {q for q in here if q.count("/") == 1}
+    shown = [q for q in now if q in hit]
+    out["prims"] = shown[:STAGE_PRIMS_MAX]
+    if len(shown) > STAGE_PRIMS_MAX:
+        out["prims_more"] = len(shown) - STAGE_PRIMS_MAX
+    return out
