@@ -737,6 +737,24 @@ def pane_layout(params):
     return out
 
 
+def _frame_all_items(ne):
+    """Fit every node of the editor's current network into view."""
+    box = None
+    for item in ne.pwd().allItems():
+        try:
+            r = ne.itemRect(item)
+        except (hou.OperationFailed, AttributeError, TypeError):
+            continue
+        if box is None:
+            box = hou.BoundingRect(r)
+        else:
+            box.enlargeToContain(r)
+    if box is None:
+        return
+    box.expand(hou.Vector2(1.0, 1.0))
+    ne.setVisibleBounds(box, 0.0)
+
+
 # ── network_navigate ──────────────────────────────────────────────────────────────────────────────
 @endpoint("network_navigate")
 def network_navigate(params):
@@ -772,7 +790,10 @@ def network_navigate(params):
 
     if bool(params.get("frame", False)):
         try:
-            ne.frameSelection()
+            if not hou.selectedNodes():
+                _frame_all_items(ne)        # nothing selected: show the whole network
+            else:
+                ne.frameSelection()
             did["framed"] = True
         except (hou.OperationFailed, AttributeError, TypeError) as exc:
             did["frame_note"] = "frameSelection failed: %s" % str(exc)[:80]

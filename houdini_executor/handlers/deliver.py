@@ -13,6 +13,7 @@ from houdini_executor.server import (
     endpoint, confined_path, resolve_node, out_context, clamp, WORKING_DIR, _reject_backticks,
 )
 from houdini_executor.handlers._parmutil import _try_set
+from houdini_executor.handlers._winpix import window_pixels
 
 
 
@@ -659,11 +660,12 @@ def capture_ui(params):
       * panel='viewport' -> renders Houdini's own GL viewport buffer (a single-frame flipbook, the same
         engine `snapshot` uses) — the real 3D scene regardless of what window is in front. Needs a Scene
         Viewer open. Frame it first (frame_selected / home_view), or pass frame_view=true to frame-all.
-      * panel='network' | 'parameters' | 'spreadsheet' | 'window' (default 'window') -> grabs the Houdini
-        window's OWN painted content (QWidget.grab), cropped to the pane. UI panes render exactly; the
-        3D-viewport region INSIDE these grabs is blank (Qt cannot grab a native GL child) — so use
-        panel='viewport' to see the 3D. A pane that isn't open falls back to the whole window (reported
-        back in `panel`, which then reads 'window' not the request).
+      * panel='network' | 'parameters' | 'spreadsheet' | 'window' (default 'window') -> the Houdini
+        window's OWN content, cropped to the pane: on Windows as the system composed that one window
+        (_winpix.window_pixels; GL panes included), elsewhere QWidget.grab, whose GL regions (3D viewport,
+        network editor) can be blank — use panel='viewport' to see the 3D there; `gl_blank` in the
+        return says so. A pane that isn't open falls back to the whole window (reported back in `panel`,
+        which then reads 'window' not the request).
 
     Sizing — so a real-display capture INLINES instead of hard-erroring on the ~1 MB image cap:
       resx / resy   : optional max width / height in pixels; the grab is downscaled to FIT within them
@@ -679,7 +681,7 @@ def capture_ui(params):
     if mw is None:
         raise RuntimeError("no Houdini main window (is this an interactive session?)")
 
-    used_panel = panel
+    used_panel, gl_blank = panel, False
     if panel == "viewport":
         # Houdini's OWN GL buffer — a single-frame flipbook, the same engine as `snapshot`. This renders
         # the 3D scene from Houdini's GL context, so it is occlusion-immune and can NEVER contain another
@@ -710,11 +712,12 @@ def capture_ui(params):
         if pix.isNull():
             raise ValueError("viewport GL capture could not be read back")
     else:
-        # The Houdini window's OWN painted content. QWidget.grab() re-renders the widget tree offscreen
-        # from its own paint — occlusion-IMMUNE, and by construction it can never contain another
-        # application's pixels (no screen is read). GL-viewport regions render blank here; that is why
-        # panel='viewport' takes the GL path above.
-        pix = mw.grab()
+        # The Houdini window's OWN content, by either route occlusion-IMMUNE: by construction neither can
+        # contain another application's pixels (no screen is read). QWidget.grab() re-renders the widget
+        # tree from its own paint and leaves GL regions blank, hence the first route on Windows.
+        pix = window_pixels(mw)
+        if pix is None:
+            pix, gl_blank = mw.grab(), True
         if pix is None or pix.isNull() or pix.width() == 0:
             raise RuntimeError("could not grab the Houdini window content")
         if panel != "window":
@@ -751,9 +754,13 @@ def capture_ui(params):
 
     base = os.path.join(WORKING_DIR, "capture_%s_f%04d" % (used_panel, int(hou.frame())))
     path, fmt, auto_down, w, h, nbytes = _save_capture(pix, base)
-    return {"path": path, "panel": used_panel, "requested": panel,
-            "width": w, "height": h, "res": [w, h], "format": fmt,
-            "bytes": nbytes, "downscaled": bool(auto_down or req_scaled)}
+    out = {"path": path, "panel": used_panel, "requested": panel,
+           "width": w, "height": h, "res": [w, h], "format": fmt,
+           "bytes": nbytes, "downscaled": bool(auto_down or req_scaled)}
+    if gl_blank:
+        out["gl_blank"] = ("the network editor and 3D view may be empty in this picture (Houdini has not drawn "
+                           "its window yet, it is minimised, or this is not Windows); panel='viewport' still works")
+    return out
 
 
 # ── define_hda (package a network into a reusable digital asset; EXPORT-CONFINED) ────────────────────
