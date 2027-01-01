@@ -13,14 +13,24 @@ from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
 
 
-def _hf_insert_before_place(geo, node):
+def _hf_insert_before_place(geo, node, after=None):
     """Wire `node` in native space: BEFORE a trailing 'place' xform (heightfield ops need native
-    voxel space). Returns the tail node of the chain."""
+    voxel space). Returns the tail node of the chain.
+
+    `after` = the SOP the caller named as `input`. When it is a node inside the chain, `node` goes
+    right after THAT node, so a branch can start anywhere. Without it (or when it is the geo itself
+    or its 'place' xform) `node` goes at the end of the chain."""
     place = None
     for c in geo.children():
         if c.name() == "place" and c.type().name() == "xform":
             place = c
             break
+    if after is not None and after is not node and after.parent() == geo and after != place:
+        node.setFirstInput(after)
+        if place is not None and place.inputs() and place.inputs()[0] == after:
+            place.setFirstInput(node)
+            return place
+        return node
     if place is not None and place.inputs():
         node.setFirstInput(place.inputs()[0])
         place.setFirstInput(node)
@@ -32,23 +42,31 @@ def _hf_insert_before_place(geo, node):
 
 
 def _geo_of(input_path):
-    """Resolve an input SOP path to its containing /obj geo (heightfield ops append into the geo,
-    then re-wire in native space)."""
+    """Resolve an input SOP path (or the /obj geo itself) to its /obj geo (heightfield ops append
+    into the geo, then re-wire in native space)."""
     src = resolve_node(input_path)
-    geo = src.parent()
+    geo = src if isinstance(src, hou.ObjNode) else src.parent()
     if geo is None or geo.type().name() != "geo" or not geo.children():
         raise ValueError(f"input {input_path} is not inside a heightfield geo")
     return geo
 
 
-def _hf_append_native(geo, ntype, name=None, cook=True):
+def _hf_named_input(path):
+    """The SOP a caller named as `input`, or None when it is an /obj geo (then the chain end is meant)."""
+    if not path:
+        return None
+    src = resolve_node(path)
+    return None if isinstance(src, hou.ObjNode) else src
+
+
+def _hf_append_native(geo, ntype, name=None, cook=True, after=None):
     """Create `ntype` inside `geo`, wire it in NATIVE space (before a trailing 'place' xform),
     finalize display/render flags, force-cook (Manual mode defers geometry()), return (node, tail).
 
     Pass cook=False when the node needs a SECOND input wired before it can cook (e.g.
     heightfield_maskbyobject needs its bounding object on input 1) — the caller cooks after wiring."""
     n = geo.createNode(ntype, name) if name else geo.createNode(ntype)
-    tail = _hf_insert_before_place(geo, n)
+    tail = _hf_insert_before_place(geo, n, _hf_named_input(after))
     n.setDisplayFlag(False)
     tail.setRenderFlag(True)
     tail.setDisplayFlag(True)
@@ -484,7 +502,7 @@ def heightfield_visualize(params):
     Min/Max Elevation fill from the real heightfield and the ramp maps to actual elevation.
     """
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_visualize", params.get("name"))
+    n, tail = _hf_append_native(geo, "heightfield_visualize", params.get("name"), after=params["input"])
     layer = str(params.get("layer", "height") or "height")
     # Real height-layer parm on heightfield_visualize is `heightvolume` (probe-verified); the old
     # `layer`/`heightlayer` names do not exist on this node.
@@ -595,7 +613,7 @@ def heightfield_maskbyfeature(params):
     blend, combine).
     """
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_maskbyfeature", params.get("name"))
+    n, tail = _hf_append_native(geo, "heightfield_maskbyfeature", params.get("name"), after=params["input"])
     _mask_common(n, params)
     _hf_apply(n, params, [
         ("smooth_radius", "smooth_radius", "f", 0.0, 1e5),
@@ -626,7 +644,7 @@ def heightfield_maskbyocclusion(params):
     parms (mask_layer, invert, blend, combine).
     """
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_maskbyocclusion", params.get("name"))
+    n, tail = _hf_append_native(geo, "heightfield_maskbyocclusion", params.get("name"), after=params["input"])
     _mask_common(n, params)
     _hf_apply(n, params, [
         ("minexposure", "minexposure", "f", 0.0, 1.0),
@@ -648,7 +666,7 @@ def heightfield_maskbyshadow(params):
       blend, combine); invert masks the SUNLIT areas instead.
     """
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_maskbyshadow", params.get("name"))
+    n, tail = _hf_append_native(geo, "heightfield_maskbyshadow", params.get("name"), after=params["input"])
     _mask_common(n, params)
     _hf_apply(n, params, [
         ("lightdir", "lightdir", "f", -180.0, 180.0),
@@ -673,7 +691,7 @@ def heightfield_maskbyobject(params):
     """
     geo = _geo_of(params["input"])
     # cook=False: this node can't cook until its bounding object is on input 1 (wire, THEN cook).
-    n, tail = _hf_append_native(geo, "heightfield_maskbyobject", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_maskbyobject", params.get("name"), cook=False, after=params["input"])
     if params.get("object"):
         # Input 1 must live in the SAME geo — a SOP can't take an input from a different geo object.
         # Object-merge the boundary geometry in first (same bridge scatter_copy uses for cross-geo).
@@ -929,7 +947,7 @@ def heightfield_noise(params):
     clipping, and lattice/gradient warp. `combine` is a real Menu (set by index); `basis`/`fractal`
     are string-menu tokens (e.g. basis=sparse, fractal=hmfT)."""
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_noise", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_noise", params.get("name"), cook=False, after=params["input"])
     applied = _hf_apply(n, params, [
         ("layer", "layer", "s"),
         ("masklayer", "masklayer", "s"),
@@ -974,7 +992,7 @@ def heightfield_blur(params):
     """Blur / box-blur / expand / shrink / sharpen a heightfield layer. Native insert. `method` and
     `bordertype` are real Menus (set by index)."""
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_blur", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_blur", params.get("name"), cook=False, after=params["input"])
     applied = _hf_apply(n, params, [
         ("layer", "layer", "s"),
         ("masklayer", "masklayer", "s"),
@@ -996,7 +1014,7 @@ def heightfield_flowfield(params):
     """Compute a water flow / slump field over a heightfield (drives erosion masks, deposition).
     Native insert. `slumpmode` is a real Menu (set by index). Writes flow/mask/height layers."""
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_flowfield", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_flowfield", params.get("name"), cook=False, after=params["input"])
     applied = _hf_apply(n, params, [
         ("slumpmode", "slumpmode", "menu", _FLOW_SLUMP),
         ("rainamount", "rainamount", "f", 0.0, 1e6),
@@ -1024,7 +1042,7 @@ def heightfield_project(params):
     Native insert; the geometry to project is optional input1 (object-merged into the geo, matching
     heightfield_maskbyobject). `maskdir`, `combine`, `jittercombine` are real Menus (set by index)."""
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_project", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_project", params.get("name"), cook=False, after=params["input"])
     if params.get("object"):
         om = geo.createNode("object_merge", "project_object")
         om.parm("objpath1").set(resolve_node(params["object"]).path())
@@ -1059,7 +1077,7 @@ def heightfield_scatter(params):
     All method params (`scattermethod`, `perpointcount_method`, `positioning_method`,
     `variability_method`, `relax_pointremovalmethod`, `piecemode`) are real Menus (set by index)."""
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_scatter::2.0", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_scatter::2.0", params.get("name"), cook=False, after=params["input"])
     if params.get("source_points"):
         om = geo.createNode("object_merge", "scatter_source")
         om.parm("objpath1").set(resolve_node(params["source_points"]).path())
@@ -1124,7 +1142,7 @@ def heightfield_terrace(params):
     `undulation_type` real Menu by index), and mesa/cliff slope-mask outputs. Ramp parms are not
     exposed (not typed-settable)."""
     geo = _geo_of(params["input"])
-    n, tail = _hf_append_native(geo, "heightfield_terrace::2.0", params.get("name"), cook=False)
+    n, tail = _hf_append_native(geo, "heightfield_terrace::2.0", params.get("name"), cook=False, after=params["input"])
     applied = _hf_apply(n, params, [
         ("heightlayer", "heightlayer", "s"),
         ("masklayer", "masklayer", "s"),

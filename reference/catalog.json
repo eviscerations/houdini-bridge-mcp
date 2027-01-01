@@ -9658,7 +9658,7 @@
           "required": false
         },
         {
-          "desc": "Rows (grid / torus).",
+          "desc": "Rows (grid / torus / tube: rings along its height).",
           "kind": "Int",
           "max": 10000,
           "min": 2,
@@ -9666,7 +9666,7 @@
           "required": false
         },
         {
-          "desc": "Cols (grid / torus).",
+          "desc": "Cols (grid / torus / tube: sides around it).",
           "kind": "Int",
           "max": 10000,
           "min": 2,
@@ -13552,7 +13552,7 @@
     },
     {
       "category": "Model & geometry",
-      "description": "Project/drape the input points onto a collision surface — settle scattered props, curves, or a grid onto terrain. TWO inputs: input = the geometry to drape (input 0), collision = the surface to land on (input 1, e.g. terrain/mesh). mode=ray (default, Ray SOP) casts each point along `direction` until it hits the collision surface; mode=project drops points straight down onto it. `distance` scales the ray reach. Moves points only (polycount unchanged); a point that misses the surface stays put. Emits: the input geometry (points projected, class unchanged); needs a 2nd input — the collision surface (input 1).",
+      "description": "Project/drape the input points onto a collision surface — settle scattered props, curves, or a grid onto terrain. TWO inputs: input = the geometry to drape (input 0), collision = the surface to land on (input 1, e.g. terrain/mesh). mode=ray (default, Ray SOP) casts each point along `direction` until it hits the collision surface; mode=project drops points straight down onto it. `distance` limits the ray reach. Moves points only (polycount unchanged); a point that misses the surface stays put. Emits: the input geometry (points projected, class unchanged); needs a 2nd input — the collision surface (input 1).",
       "name": "drape",
       "params": [
         {
@@ -13592,7 +13592,7 @@
           "required": false
         },
         {
-          "desc": "Ray reach scale/distance (mode=ray).",
+          "desc": "Farthest a point may travel, in scene units (mode=ray); a surface beyond it counts as a miss. Omitted = no limit.",
           "kind": "Num",
           "max": 1000000.0,
           "min": 0.0,

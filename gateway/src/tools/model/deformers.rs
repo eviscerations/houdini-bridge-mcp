@@ -26,13 +26,13 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "drape",
             category: "Model & geometry",
-            description: "Project/drape the input points onto a collision surface — settle scattered props, curves, or a grid onto terrain. TWO inputs: input = the geometry to drape (input 0), collision = the surface to land on (input 1, e.g. terrain/mesh). mode=ray (default, Ray SOP) casts each point along `direction` until it hits the collision surface; mode=project drops points straight down onto it. `distance` scales the ray reach. Moves points only (polycount unchanged); a point that misses the surface stays put. Emits: the input geometry (points projected, class unchanged); needs a 2nd input — the collision surface (input 1).",
+            description: "Project/drape the input points onto a collision surface — settle scattered props, curves, or a grid onto terrain. TWO inputs: input = the geometry to drape (input 0), collision = the surface to land on (input 1, e.g. terrain/mesh). mode=ray (default, Ray SOP) casts each point along `direction` until it hits the collision surface; mode=project drops points straight down onto it. `distance` limits the ray reach. Moves points only (polycount unchanged); a point that misses the surface stays put. Emits: the input geometry (points projected, class unchanged); needs a 2nd input — the collision surface (input 1).",
             params: vec![
                 Param::req("input", NodePath, "SOP node path to drape (input 0)."),
                 Param::opt("mode", Enum(&["ray", "project"]), "ray = cast along `direction` (default); project = drop straight down."),
                 Param::opt("collision", NodePath, "Collision surface SOP to land on (input 1)."),
                 Param::opt("direction", Enum(&["down", "up", "north", "south", "east", "west"]), "Ray cast direction (mode=ray; default down)."),
-                Param::opt("distance", Num { min: 0.0, max: 1_000_000.0 }, "Ray reach scale/distance (mode=ray)."),
+                Param::opt("distance", Num { min: 0.0, max: 1_000_000.0 }, "Farthest a point may travel, in scene units (mode=ray); a surface beyond it counts as a miss. Omitted = no limit."),
                 Param::opt("name", Str, "Name for the created node."),
             ],
         },

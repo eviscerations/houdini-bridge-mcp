@@ -323,12 +323,14 @@ def drape(params):
         if params.get("collision"):
             bridge_input(n, params["collision"], index=1, name_hint="collision")
         d = _DRAPE_DIRS.get(str(params.get("direction", "down")), (0.0, -1.0, 0.0))
-        _try_set(n, "dirmethod", 1)  # cast along a fixed direction vector
-        _try_set(n, "dirx", d[0])
-        _try_set(n, "diry", d[1])
-        _try_set(n, "dirz", d[2])
-        if "distance" in params:
-            _try_set(n, "scale", clamp(float(params["distance"]), 0.0, 1e6))
+        # ray SOP menu (live-probed H21.0.671): vector=0, normal=1, attribute=2
+        _try_set(n, "dirmethod", 0)  # cast along a fixed direction vector
+        # dirx/diry/dirz start with the expressions @N.x/@N.y/@N.z, which win over a plain set()
+        for parm, value in zip(("dirx", "diry", "dirz"), d):
+            _set_literal(n, parm, value)
+        if "distance" in params:    # how far a ray may reach; a point with no surface in reach stays
+            _try_set(n, "maxraydistcheck", 1)
+            _try_set(n, "maxraydist", clamp(float(params["distance"]), 0.0, 1e6))
     elif mode == "project":
         n = child_after(params["input"], "project", params.get("name"))
         if params.get("collision"):
@@ -585,7 +587,8 @@ def set_color(params):
     """Assign a constant color. class: point|prim. color = [r,g,b] in 0..1."""
     n = child_after(params["input"], "color", params.get("name"))
     cls = str(params.get("class", "point"))
-    _try_set(n, "class", {"point": 0, "prim": 1, "vertex": 2, "detail": 3}.get(cls, 0))
+    # color SOP menu (live-probed H21.0.671): detail=0, primitive=1, point=2, vertex=3
+    _try_set(n, "class", {"detail": 0, "prim": 1, "point": 2, "vertex": 3}.get(cls, 2))
     c = params.get("color")
     if c and len(c) == 3:
         n.parm("colorr").set(clamp(float(c[0]), 0.0, 1.0))
@@ -737,7 +740,7 @@ def create_primitive(params):
         for pn, v in zip(("sizex", "sizey", "sizez"), size):
             _try_set(sop, pn, clamp(float(v), 1e-6, 1e9))
     elif ptype == "grid":
-        if size and len(size) == 2:
+        if size and len(size) >= 2:       # the catalog sends three numbers; a grid uses the first two
             _try_set(sop, "sizex", clamp(float(size[0]), 1e-6, 1e9))
             _try_set(sop, "sizey", clamp(float(size[1]), 1e-6, 1e9))
         if "rows" in params:
@@ -754,6 +757,10 @@ def create_primitive(params):
             _try_set(sop, "rad2", clamp(float(params["radius"]), 1e-6, 1e9))
         if "height" in params:
             _try_set(sop, "height", clamp(float(params["height"]), 1e-6, 1e9))
+        if "rows" in params:
+            _try_set(sop, "rows", int(clamp(int(params["rows"]), 2, 10000)))
+        if "cols" in params:
+            _try_set(sop, "cols", int(clamp(int(params["cols"]), 3, 10000)))
     elif ptype == "line":
         if "points" in params:
             _try_set(sop, "points", int(clamp(int(params["points"]), 2, 100000)))

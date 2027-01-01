@@ -16,7 +16,7 @@ exec — these are pure typed node wrappers.
 import json
 
 import hou
-from houdini_executor.server import endpoint, child_after, clamp, resolve_node
+from houdini_executor.server import endpoint, child_after, clamp, resolve_node, bridge_input
 from houdini_executor.handlers._parmutil import _try_set
 from houdini_executor.handlers._parmutil import _menu_set_index as _menu_set
 
@@ -254,7 +254,7 @@ def attribute_from_volume(params):
     ([x,y,z,w]) is used where no volume covers a point."""
     n = child_after(params["input"], "attribfromvolume", params.get("name"))
     if params.get("volume"):
-        n.setInput(1, _sop_of(params["volume"]))
+        bridge_input(n, params["volume"], index=1, xformtype=1, name_hint="volume")
     applied = {}
     if params.get("field") is not None:
         applied["field"] = _try_set(n, "field", str(params["field"]))
