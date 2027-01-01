@@ -429,11 +429,14 @@ def _pane_link_tokens():
 
 
 def _find_pane(pane_id):
-    """The Pane with the given integer id in the current desktop, or a clear error. If pane_id is
-    None, return the pane hosting the current Network Editor (falling back to the first pane)."""
+    """The Pane with the given integer id in the current desktop or one of its floating panels, or a
+    clear error. If pane_id is None, return the pane hosting the current Network Editor (falling back to
+    the first pane)."""
     d = _current_desktop()
     try:
         panes = list(d.panes())
+        for fp in _ui().floatingPanels():
+            panes += [p for p in fp.panes() if p not in panes]
     except (hou.OperationFailed, AttributeError, TypeError) as exc:
         raise ValueError("cannot enumerate panes: %s" % exc)
     if not panes:
@@ -587,20 +590,22 @@ def pane_tab(params):
       query    -> list valid paneTabType tokens + the current desktop's tabs (name/type/pane id/current)
       create   -> create a new tab of `type` on the target pane (createTab; NO python_panel_interface
                   -> authoring a Python Panel is REFUSED, only a built-in type is created)
+      float    -> open a new floating panel (Alt+Shift+W) whose first tab is `type`; more tabs go in with
+                  create + the returned pane_id, and closing its last tab closes the panel
       set_type -> change the target tab's type to `type` (setType)
       current  -> make the target tab the current (front) tab (setIsCurrentTab)
       clone    -> clone the target tab (clone)
       close    -> close the target tab (close; reversible session-UI op)
     Target pane is `pane_id` (int from Pane.id(); default = pane hosting the Network Editor). The
-    target TAB for set_type/current/clone/close is that pane's current tab. Run `query` first to
-    discover pane ids + types."""
+    target TAB for set_type/current/clone/close is `tab` (its name, from query), else that pane's current
+    tab. Run `query` first to discover pane ids, types + tab names."""
     op = str(params.get("op", "query")).lower()
 
     if op == "query":
         d = _current_desktop()
         tabs = []
         try:
-            for t in d.paneTabs():
+            for t in _ui().paneTabs():                    # the desktop's own + every floating panel's
                 rec = {}
                 try:
                     rec["name"] = t.name()
@@ -618,12 +623,35 @@ def pane_tab(params):
                     rec["is_current"] = bool(t.isCurrentTab())
                 except Exception:
                     pass
+                try:
+                    fp = t.floatingPanel()
+                    if fp is not None:
+                        rec["floating_panel"] = fp.name()
+                except Exception:
+                    pass
                 tabs.append(rec)
         except (hou.OperationFailed, AttributeError, TypeError) as exc:
             raise ValueError("cannot enumerate pane tabs: %s" % exc)
         return {"pane_tab_types": _pane_tab_type_tokens(), "desktop": d.name(), "tabs": tabs}
 
-    pane = _find_pane(params.get("pane_id"))
+    if op == "float":
+        if "type" not in params:
+            raise ValueError("float requires `type` (a paneTabType token)")
+        ttype = _resolve_pane_tab_type(params["type"])
+        try:                                         # as in create: a built-in type, never an interface
+            fp = _current_desktop().createFloatingPanel(ttype, immediate=True)
+            tab, pane = fp.paneTabs()[0], fp.panes()[0]
+        except (hou.OperationFailed, AttributeError, TypeError, IndexError) as exc:
+            raise ValueError("cannot open a floating panel: %s" % exc)
+        return {"op": "float", "floating_panel": fp.name(), "pane_id": int(pane.id()),
+                "created": {"name": tab.name(), "type": params_type_name(tab.type())}}
+
+    named = None
+    if params.get("tab") and op != "create":
+        named = _ui().findPaneTab(str(params["tab"]))
+        if named is None or named.pane() is None:
+            raise ValueError("no pane tab named %r (run op=query for the names)" % str(params["tab"]))
+    pane = named.pane() if named is not None else _find_pane(params.get("pane_id"))
 
     if op == "create":
         if "type" not in params:
@@ -640,9 +668,9 @@ def pane_tab(params):
             pass
         return res
 
-    # set_type / current / clone / close all act on the pane's current tab.
+    # set_type / current / clone / close act on the named tab, else on the pane's current tab.
     try:
-        tab = pane.currentTab()
+        tab = named if named is not None else pane.currentTab()
     except (hou.OperationFailed, AttributeError, TypeError) as exc:
         raise ValueError("cannot access the pane's current tab: %s" % exc)
     if tab is None:
@@ -679,7 +707,7 @@ def pane_tab(params):
             raise ValueError("cannot close tab: %s" % exc)
         return {"op": "close", "pane_id": int(pane.id())}
 
-    raise ValueError("op must be one of: query | create | set_type | current | clone | close")
+    raise ValueError("op must be one of: query | create | float | set_type | current | clone | close")
 
 
 def params_type_name(ttype):
@@ -762,12 +790,16 @@ def network_navigate(params):
       `path`         -> dive the editor into this network node (setPwd)
       `current_node` -> select + make this node the editor's current node (setCurrentNode)
       `frame`        -> bool; frame the current selection after navigating (frameSelection)
+    `tab` picks the network editor by its tab name (pane_tab op=query), e.g. one in a floating panel.
     All paths are resolved and must exist. Returns the editor's resulting pwd."""
     ui = _ui()
     try:
-        ne = ui.paneTabOfType(hou.paneTabType.NetworkEditor)
+        ne = ui.findPaneTab(str(params["tab"])) if params.get("tab") else ui.paneTabOfType(
+            hou.paneTabType.NetworkEditor)
     except (hou.OperationFailed, AttributeError, TypeError) as exc:
         raise ValueError("cannot access the Network Editor: %s" % exc)
+    if params.get("tab") and (ne is None or ne.type() != hou.paneTabType.NetworkEditor):
+        raise ValueError("no network editor tab named %r (run pane_tab op=query for the names)" % str(params["tab"]))
     if ne is None:
         raise ValueError("no Network Editor pane open")
 

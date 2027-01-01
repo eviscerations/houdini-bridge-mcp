@@ -381,11 +381,12 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "pane_tab",
             category: "Scene, navigation & viewport",
-            description: "Open / create / close / switch / clone / retype pane TABS by type (data-only) — add a Network Editor / Parameters / Spreadsheet / Details tab, close one, or make one current. op=query lists valid paneTabType tokens + the current tabs (run FIRST to discover pane ids/types); create/set_type/current/clone/close act on the target pane. Creating a tab uses a built-in type only (no Python Panel authoring). GUI-only. Returns the op result (query: types + tab list; create: the new tab; else the acted-on pane).",
+            description: "Open / create / close / switch / clone / retype pane TABS by type (data-only) — add a Network Editor / Parameters / Spreadsheet / Details tab, close one, or make one current; op=float opens a new floating panel (the Alt+Shift+W window) that can hold several tabs, e.g. the network and the 3D view, and that capture_ui can picture on its own (floating_panel). op=query lists valid paneTabType tokens + the current tabs (run FIRST to discover pane ids/types); create/set_type/current/clone/close act on the target pane. Creating a tab uses a built-in type only (no Python Panel authoring). GUI-only. Returns the op result (query: types + tab list; create: the new tab; else the acted-on pane).",
             params: vec![
-                Param::opt("op", Enum(&["query", "create", "set_type", "current", "clone", "close"]), "Operation (default query)."),
-                Param::opt("type", Str, "paneTabType token (required for create/set_type; run op=query for the valid set)."),
+                Param::opt("op", Enum(&["query", "create", "float", "set_type", "current", "clone", "close"]), "Operation (default query)."),
+                Param::opt("type", Str, "paneTabType token (required for create/float/set_type; run op=query for the valid set)."),
                 Param::opt("pane_id", Int { min: 0, max: 100_000 }, "Target pane id from Pane.id() (default = the pane hosting the Network Editor)."),
+                Param::opt("tab", Str, "Tab name from op=query: the tab to act on for set_type/current/clone/close (default = the pane's current tab)."),
             ],
         },
         ToolDef {
@@ -405,6 +406,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 Param::opt("path", NodePath, "Dive the editor into this network (setPwd)."),
                 Param::opt("current_node", NodePath, "Select + make this node current."),
                 Param::opt("frame", Bool, "Frame the selection afterward."),
+                Param::opt("tab", Str, "Name of the network editor tab to drive, e.g. one in a floating panel (names: pane_tab op=query). Default: the desktop's own."),
             ],
         },
         ToolDef {

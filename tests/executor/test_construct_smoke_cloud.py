@@ -344,6 +344,7 @@ def _value_for(param, tool):
 # None leaves the param out.
 _EXACT = {
     ("layout_nodes", "parent"): _GEO_PATH,                # `nodes` (the SOP inside it) must be its child
+    ("network_navigate", "tab"): None,                    # names an open editor tab; the mock has none
 }
 
 

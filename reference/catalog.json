@@ -1124,13 +1124,14 @@
     },
     {
       "category": "Scene, navigation & viewport",
-      "description": "Open / create / close / switch / clone / retype pane TABS by type (data-only) — add a Network Editor / Parameters / Spreadsheet / Details tab, close one, or make one current. op=query lists valid paneTabType tokens + the current tabs (run FIRST to discover pane ids/types); create/set_type/current/clone/close act on the target pane. Creating a tab uses a built-in type only (no Python Panel authoring). GUI-only. Returns the op result (query: types + tab list; create: the new tab; else the acted-on pane).",
+      "description": "Open / create / close / switch / clone / retype pane TABS by type (data-only) — add a Network Editor / Parameters / Spreadsheet / Details tab, close one, or make one current; op=float opens a new floating panel (the Alt+Shift+W window) that can hold several tabs, e.g. the network and the 3D view, and that capture_ui can picture on its own (floating_panel). op=query lists valid paneTabType tokens + the current tabs (run FIRST to discover pane ids/types); create/set_type/current/clone/close act on the target pane. Creating a tab uses a built-in type only (no Python Panel authoring). GUI-only. Returns the op result (query: types + tab list; create: the new tab; else the acted-on pane).",
       "name": "pane_tab",
       "params": [
         {
           "choices": [
             "query",
             "create",
+            "float",
             "set_type",
             "current",
             "clone",
@@ -1142,7 +1143,7 @@
           "required": false
         },
         {
-          "desc": "paneTabType token (required for create/set_type; run op=query for the valid set).",
+          "desc": "paneTabType token (required for create/float/set_type; run op=query for the valid set).",
           "kind": "Str",
           "name": "type",
           "required": false
@@ -1153,6 +1154,12 @@
           "max": 100000,
           "min": 0,
           "name": "pane_id",
+          "required": false
+        },
+        {
+          "desc": "Tab name from op=query: the tab to act on for set_type/current/clone/close (default = the pane's current tab).",
+          "kind": "Str",
+          "name": "tab",
           "required": false
         }
       ]
@@ -1205,6 +1212,12 @@
           "desc": "Frame the selection afterward.",
           "kind": "Bool",
           "name": "frame",
+          "required": false
+        },
+        {
+          "desc": "Name of the network editor tab to drive, e.g. one in a floating panel (names: pane_tab op=query). Default: the desktop's own.",
+          "kind": "Str",
+          "name": "tab",
           "required": false
         }
       ]

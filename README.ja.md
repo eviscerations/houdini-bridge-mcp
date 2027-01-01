@@ -1766,9 +1766,9 @@ curl.exe http://127.0.0.1:8765/health -H "X-HMCP-Token: <your-token>"
 | `switch_desktop` | デスクトップ（ワークスペース / 保存済みのペインレイアウト — Build、Animate、Solaris、…）を名前で切り替え / アクティブ化します。 | `desktop` |
 | `pane_focus_node` | パスベースのペイン（parm \| network \| scene）をノードにジャンプ / ナビゲート / 向けます（クイックナビ） — それをペインのカレントノードにします。networkの場合、ノード自身のネットワークにダイブすることもできます。 | `node` (+2 optional) |
 | `pane_pin` | パスベースのペインをピン留め / ピン解除（またはそのリンクグループを設定）して、選択の追従を停止させます — parm/network/sceneペインをカレントノードで固定します。 | 3 optional |
-| `pane_tab` | ペインのタブをタイプ別に開く / 作成 / 閉じる / 切り替え / 複製 / タイプ変更します（データ専用） — Network Editor / Parameters / Spreadsheet / Detailsのタブを追加する、閉じる、カレントにする。op=queryは有効なpaneTabTypeトークンと現在のタブを一覧します（ペインのID/タイプを発見するため最初に実行）。create/set_type/current/clone/closeはターゲットペインに作用します。 | 3 optional |
+| `pane_tab` | ペインのタブをタイプ別に開く / 作成 / 閉じる / 切り替え / 複製 / タイプ変更します（データ専用） — Network Editor / Parameters / Spreadsheet / Detailsのタブを追加する、閉じる、カレントにする。op=floatは複数のタブを持てる新しいフローティングパネル（Alt+Shift+Wのウィンドウ）を開きます。op=queryは有効なpaneTabTypeトークンと現在のタブを一覧します（ペインのID/タイプを発見するため最初に実行）。create/set_type/current/clone/closeはターゲットペインに作用します。 | 4 optional |
 | `pane_layout` | 現在のデスクトップのペインレイアウトを分割 / 最大化 / 復元 / 整列します（可逆的なセッションUI） — ペインを水平または垂直に分割する、最大化する、復元する。 | `op` (+1 optional) |
-| `network_navigate` | Network Editorをノードグラフの中でナビゲート / ジャンプ / ダイブします — ネットワークにダイブする（path）、ノードを選択してカレントにする（current_node）、および/または選択をフレーミングする（frame）。 | 3 optional |
+| `network_navigate` | Network Editorをノードグラフの中でナビゲート / ジャンプ / ダイブします — ネットワークにダイブする（path）、ノードを選択してカレントにする（current_node）、および/または選択をフレーミングする（frame）。 | 4 optional |
 | `hotkey_reference` | hou.hotkeysから読み取る、読み取り専用のデフォルトホットキー / キーボードショートカットマップリーダー（vex_reference/node_referenceの姉妹） — キーボードショートカットを検索 / 探します：context → command → 割り当てキー + 人間向けラベルを、オプションの検索フィルターまたはカテゴリーモードとともに示します。 | 5 optional |
 | `set_node_flags` | 1つのノードのノードフラグを設定 / 切り替えます — display、render、template、bypass、lock、soft-lock、highlight、debug、visible、xray、display-comment、descriptive-name — setGenericFlagを介して行います。 | `node` (+13 optional) |
 | `node_organize` | ネットワーク内の1つのノードを整理 / 整頓 / 配置 / ラベル付け / 色分けします — その色、ノードのシェイプ、コメント（表示専用テキスト）、名前（リネーム）、ネットワーク上の位置を設定します。 | `node` (+6 optional) |
