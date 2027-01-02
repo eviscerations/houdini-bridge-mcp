@@ -6,7 +6,7 @@
 
 [Website](https://shashin.studio/houdini-bridge/) · [Quickstart](#quickstart) · [How-to](docs/HOWTO.md) · [All 1,467 tools](#available-tools) · [Side by side with other Houdini and Blender MCP servers](https://shashin.studio/houdini-bridge/comparison/) · [日本語](README.ja.md) · [Українська](README.uk.md)
 
-![A building in Houdini, with its node network and the console showing the bridge armed](docs/images/houdini.jpg)
+![Chornobyl Nuclear Power Plant built in Houdini from original plans, with its node network and the console showing the bridge armed](docs/images/houdini.jpg)
 
 A Windows-native MCP ([Model Context Protocol](https://modelcontextprotocol.io)) server that lets an AI
 chat client drive [SideFX Houdini](https://www.sidefx.com) across a broad swath of its creative surface —
