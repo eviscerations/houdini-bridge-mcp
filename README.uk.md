@@ -6,7 +6,7 @@
 
 [Вебсайт](https://shashin.studio/uk/houdini-bridge/) · [Швидкий старт](#швидкий-старт) · [Як користуватися](docs/HOWTO.md) (англійською) · [Усі 1467 інструментів](README.md#available-tools) (англійською) · [Порівняння з іншими MCP-серверами для Houdini і Blender](https://shashin.studio/uk/houdini-bridge/comparison/) · [English](README.md) · [日本語](README.ja.md)
 
-![Будівля в Houdini, її мережа вузлів і консоль, яка показує, що міст готовий до роботи](docs/images/houdini.jpg)
+![Чорнобильська АЕС, побудована в Houdini за оригінальними кресленнями; видно мережу вузлів і консоль, яка показує, що міст активовано](docs/images/houdini.jpg)
 
 MCP-сервер ([Model Context Protocol](https://modelcontextprotocol.io)) для Windows, який дає чат-клієнту зі ШІ
 змогу керувати [SideFX Houdini](https://www.sidefx.com) у більшій частині її творчих можливостей через
